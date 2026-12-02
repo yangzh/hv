@@ -8,4 +8,5 @@ Functions and types used across all HyperBinary types.
 | [SparseOperation](common/sparse_operation.md) | Model + seeded RNG for deterministic vector generation |
 | [Seed128](common/seed128.md) | 128-bit seed embedding Domain + Pod |
 | [Domain & Pod](common/domain_pod.md) | Semantic grouping (Domain) and slot identifier (Pod) |
+| [Frame](common/frame.md) | Axes and origin shared by Points; `encode` and `construct_point` |
 | [Utilities](common/utilities.md) | Similarity, identity check, hashing |

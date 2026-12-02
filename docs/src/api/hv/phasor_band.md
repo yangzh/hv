@@ -23,6 +23,9 @@ The offsets are bit-packed according to the model's sparsity bits — they do **
 ```python
 # Identity
 ss = hv.PhasorBand.identity(model)
+
+# One uniform draw on the ring per segment, e.g. a Frame origin
+ss = hv.PhasorBand.random(hv.d0(), hv.p0(), hv.SparseOperation(model, 7, 1))
 ```
 {{#endtab}}
 {{#endtabs}}

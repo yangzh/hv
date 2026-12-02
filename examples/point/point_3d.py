@@ -2,9 +2,9 @@
 """A Point in 3-D: why the coordinates are kept, and the three ways to read them.
 
 Rank 3 is where the design decision behind `Point` becomes visible. The vector
-itself is just a bind of powers,
+itself is just a bind of powers, measured from the frame's origin O,
 
-    Point = b0**c0  (x)  b1**c1  (x)  b2**c2
+    Point = O  (x)  b0**c0  (x)  b1**c1  (x)  b2**c2
 
 but the object also CARRIES its coordinates as exact rationals, and that is not
 redundancy. Bind is not additive on fractional powers: `K**u (x) K**v` agrees
@@ -25,12 +25,10 @@ and this script exercises each separately:
     python point_3d.py
 
 See point_2d.py for the fundamentals: what a frame is, why the surplus
-equations matter, and why coordinates are only ever modulo W.
+equations matter, why the origin belongs to the frame, and why coordinates
+are only ever modulo W.
 
-NOTE: the ANCHOR and the integer/fractional constructor split are newer than
-the published kongming-rs-hv release. If `hv.Point` rejects the leading
-(domain, pod) arguments, or `Point.fractional` is missing, your installed wheel
-predates them.
+NOTE: needs a kongming-rs-hv newer than 12.0.0, which introduced `hv.Frame`.
 """
 
 import random
@@ -42,9 +40,13 @@ W = hv.cardinality(MODEL)  # 1024 segments, and the modulus coordinates live in
 RANK = 3
 FAILED = []
 
-# One anchor for every Point here. It is PART OF THE POSITION: two Points are
-# comparable, and recoverable, only under the same (domain, pod).
-ANCHOR = (hv.Domain("space"), hv.Pod("origin"))
+# The identity every Point here is labelled with. It names the Point; it does
+# not move it — position is the frame's origin plus the coordinates.
+ID = (hv.Domain("space"), hv.Pod("p"))
+
+# Where the frames' origin sparkle comes from. The origin is PART OF THE FRAME:
+# two Points are comparable, and recoverable, only on the same frame.
+ORIGIN_ID = (hv.Domain("space"), hv.Pod("origin"))
 
 
 def check(claim, ok, detail):
@@ -57,6 +59,15 @@ def axes(n=RANK, tag="ax", model=MODEL):
     return [hv.Sparkle(model, hv.d0(), "%s%d" % (tag, i)) for i in range(n)]
 
 
+def origin(model=MODEL):
+    return hv.Sparkle(model, *ORIGIN_ID)
+
+
+def frame(n=RANK, tag="ax", model=MODEL):
+    """The axes plus a sparkle origin, so the all-zero Point is not the identity."""
+    return hv.Frame(axes(n, tag, model), origin(model))
+
+
 def corrupt(raw, bad, rng, model=MODEL):
     """Shift `bad` distinct offsets by 3, chosen at random."""
     o = list(raw.offsets())
@@ -67,20 +78,21 @@ def corrupt(raw, bad, rng, model=MODEL):
 
 
 # --------------------------------------------------------------------------
-# "Point = b0**c0 (x) b1**c1 (x) b2**c2 — three factors, one bind."
+# "Point = O (x) b0**c0 (x) b1**c1 (x) b2**c2 — the origin and three powers."
 # --------------------------------------------------------------------------
 def claim_is_the_bind():
-    print("\nA rank-3 Point is the bind of three powers")
-    a, b, c = axes()
+    print("\nA rank-3 Point is the bind of the origin and three powers")
+    f = frame()
+    a, b, c = f.axes()
 
-    p = hv.Point(*ANCHOR, [a, b, c], [11, 28, 45])
-    # The anchor sparkle binds in alongside the three raised bases.
+    p = f.construct_point(*ID, [11, 28, 45])
+    # The frame's origin binds in alongside the three raised bases.
     by_hand = hv.bind(
-        hv.Sparkle(MODEL, *ANCHOR),
+        origin(),
         hv.bind(hv.bind(a.power(11), b.power(28)), c.power(45)),
     )
     check(
-        "Point(anchor,frame,[11,28,45]) == bind(S, three powers)",
+        "construct_point([11,28,45]) == bind(O, three powers)",
         p.stable_hash() == by_hand.stable_hash(),
         "rank=%d  hash 0x%016x" % (p.rank(), p.stable_hash()),
     )
@@ -89,9 +101,20 @@ def claim_is_the_bind():
     # without it — the same offsets denote different positions under different
     # bases, which is also why the frame travels on the wire.
     check(
-        "the Point carries its own frame",
-        [x.stable_hash() for x in p.frame()] == [a.stable_hash(), b.stable_hash(), c.stable_hash()],
-        "%d axes recoverable from the Point" % len(p.frame()),
+        "the Point carries its own frame, origin included",
+        p.frame() == f and p.frame().origin().stable_hash() == origin().stable_hash(),
+        "%d axes + origin recoverable from the Point" % p.frame().rank(),
+    )
+
+    # The STORAGE shape drops the frame: many Points on one frame then cost one
+    # copy of it. A frameless Point is not ready; attaching the frame restores
+    # exactly the same vector.
+    bare = p.detach_frame()
+    back = bare.attach_frame(f)
+    check(
+        "detach_frame / attach_frame round-trips",
+        not bare.is_ready() and back.is_ready() and hv.equal(back, p),
+        "frame stored once, attached on read",
     )
 
 
@@ -100,14 +123,14 @@ def claim_is_the_bind():
 # --------------------------------------------------------------------------
 def claim_recover_point():
     print("\nrecover_point — the exact solve, rank 3")
-    a, b, c = axes()
+    f = frame()
 
     # An integer power scales offsets without truncating (floor(o*k) == o*k),
     # so each segment gives one exact linear equation mod W. 1024 equations,
     # 3 unknowns: Gaussian elimination solves it, the surplus verifies.
     for coords in ([11, 28, 45], [0, 0, 1], [1, 0, 0], [W - 1, 1, W - 2], [512, 512, 512]):
-        p = hv.Point(*ANCHOR, [a, b, c], coords)
-        got = hv.recover_point(*ANCHOR, [a, b, c], p.core())
+        p = f.construct_point(*ID, coords)
+        got = hv.recover_point(*ID, f, p.core())
         check(
             "coords %-18s recovered exactly" % (coords,),
             got.coords() == p.coords() and hv.equal(got, p),
@@ -119,10 +142,10 @@ def claim_recover_point():
     print("  -- and on every model --")
     for name in ("MODEL_8BIT", "MODEL_10BIT", "MODEL_12BIT", "MODEL_14BIT", "MODEL_16BIT"):
         m = getattr(hv, name)
-        f = axes(RANK, "m", m)
+        fm = frame(RANK, "m", m)
         want = [3, 7, 11]
-        p = hv.Point(*ANCHOR, f, want)
-        got = hv.recover_point(*ANCHOR, f, p.core())
+        p = fm.construct_point(*ID, want)
+        got = hv.recover_point(*ID, fm, p.core())
         check(
             "%-14s exact at rank 3" % name.replace("MODEL_", ""),
             got.coords() == p.coords(),
@@ -135,7 +158,7 @@ def claim_recover_point():
 # --------------------------------------------------------------------------
 def claim_recover_point_fractional():
     print("\nrecover_point_fractional — LLL + polish, rank 3")
-    a, b, c = axes()
+    f = frame()
 
     # Now the power TRUNCATES, so the equations hold only up to a small unknown
     # error and the problem stops being a solve. Undoing the floor leaves a
@@ -144,12 +167,13 @@ def claim_recover_point_fractional():
     # globally, then a polish pass scores it against all 1024 to pin it.
     #
     # Exponents stay at or above 1: below 1 the encoding degenerates and
-    # different bases stop being orthogonal, so a value A rides as 2**level + A.
+    # different bases stop being orthogonal, so a value A rides as the float
+    # 1 + A/2**level — an exact dyadic fraction, so nothing rounds.
     for level in (8, 10, 12):
         den = 1 << level
         vals = [137 % den, 901 % den, 55 % den]
-        p = hv.Point.fractional(*ANCHOR, [a, b, c], [den + v for v in vals], den)
-        got = hv.recover_point_fractional(*ANCHOR, [a, b, c], p.core(), level)
+        p = f.construct_point(*ID, [1 + v / den for v in vals])
+        got = hv.recover_point_fractional(*ID, f, p.core(), level)
         check(
             "level=%-2d  A=%-16s recovered" % (level, vals),
             hv.equal(got, p),
@@ -168,7 +192,7 @@ def claim_recover_point_fractional():
     # The lattice runs in 64-bit integers, so level + the model's sparsity bits
     # is capped at 28. Past that it refuses rather than overflowing silently.
     try:
-        hv.recover_point_fractional(*ANCHOR, [a, b, c], hv.Point(*ANCHOR, [a, b, c], [1, 1, 1]).core(), 19)
+        hv.recover_point_fractional(*ID, f, f.construct_point(*ID, [1, 1, 1]).core(), 19)
         check("level past the 28-bit lattice budget is refused", False, "accepted anyway")
     except ValueError as e:
         check(
@@ -184,15 +208,15 @@ def claim_recover_point_fractional():
 def claim_recover_point_noisy():
     print("\nrecover_point_noisy — RANSAC over the solve, rank 3")
     rng = random.Random(11)
-    a, b, c = axes()
-    p = hv.Point(*ANCHOR, [a, b, c], [11, 28, 45])
+    f = frame()
+    p = f.construct_point(*ID, [11, 28, 45])
     raw = p.core()
 
     # The exact solve is brittle on purpose. Coordinates live in a modular
     # group with no notion of "close", so a corrupted offset among the three
     # the elimination pivots on does not perturb the answer — it randomizes it.
     try:
-        hv.recover_point(*ANCHOR, [a, b, c], corrupt(raw, 1, rng))
+        hv.recover_point(*ID, f, corrupt(raw, 1, rng))
         check("one bad offset defeats recover_point", False, "recovered anyway")
     except ValueError:
         check("one bad offset defeats recover_point", True, "1 of %d segments is enough" % W)
@@ -202,7 +226,7 @@ def claim_recover_point_noisy():
     # best. A draw is usable when its pivot rows are clean — probability
     # (1-f)**rank for a corrupted fraction f.
     for bad in (1, 50, 200, 400):
-        got, reported = hv.recover_point_noisy(*ANCHOR, [a, b, c], corrupt(raw, bad, rng), bad)
+        got, reported = hv.recover_point_noisy(*ID, f, corrupt(raw, bad, rng), bad)
         check(
             "%3d/%d (%2d%%) corrupted: exact" % (bad, W, 100 * bad // W),
             got.coords() == p.coords() and reported == bad,
@@ -214,7 +238,7 @@ def claim_recover_point_noisy():
     # Which also means a foreign vector cannot pass as "merely very corrupted":
     # its best score sits at chance, about W/segment_size = 1 segment.
     try:
-        hv.recover_point_noisy(*ANCHOR, [a, b, c], hv.Sparkle(MODEL, hv.d0(), "stranger"), 600)
+        hv.recover_point_noisy(*ID, f, hv.Sparkle(MODEL, hv.d0(), "stranger"), 600)
         check("a foreign vector is not mistaken for corruption", False, "recovered anyway")
     except ValueError as e:
         check(
@@ -231,13 +255,13 @@ def claim_recover_point_noisy():
     bad = int(frac * W)
     wins = {}
     for rank in (RANK, 10):
-        f = axes(rank, "t%d_" % rank)
+        fr = frame(rank, "t%d_" % rank)
         ok = 0
         for _ in range(trials):
             coords = [rng.randrange(1, W) for _ in range(rank)]
-            q = hv.Point(*ANCHOR, f, coords)
+            q = fr.construct_point(*ID, coords)
             try:
-                got, _ = hv.recover_point_noisy(*ANCHOR, f, corrupt(q.core(), bad, rng), bad)
+                got, _ = hv.recover_point_noisy(*ID, fr, corrupt(q.core(), bad, rng), bad)
                 ok += got.coords() == q.coords()
             except ValueError:
                 pass
@@ -292,9 +316,9 @@ def claim_why_coords_are_kept():
     # "Exact" means the VALUE, not the spelling: exponents are always stored in
     # lowest terms, so 4396/4096 comes back as 1099/1024. Same rational, no
     # rounding — compare by cross-multiplying rather than by the digits.
-    a, b, c = axes()
-    # One shared denominator, so the integer axes scale up to it: 1 -> den/den.
-    p = hv.Point.fractional(*ANCHOR, [a, b, c], [den + 300, den, 2 * den], den)
+    # Floats on the grid are exact dyadic fractions; 1.0 and 2.0 land as the
+    # integers 1 and 2, exactly where int coordinates would.
+    p = frame().construct_point(*ID, [1 + 300 / den, 1.0, 2.0])
     num, d = p.coords()[0].fractional()
     check(
         "a Point stores the exact rational (reduced, not rounded)",
@@ -308,8 +332,8 @@ def claim_why_coords_are_kept():
 # --------------------------------------------------------------------------
 def claim_power_scales_coordinates():
     print("\nPoint.power scales every coordinate exactly — (b**c)**k == b**(ck)")
-    a, b, c = axes()
-    p = hv.Point(*ANCHOR, [a, b, c], [11, 28, 45])
+    f = frame()
+    p = f.construct_point(*ID, [11, 28, 45])
 
     # Folding k into the materialized vector's exponent would truncate a SECOND
     # time. Scaling the rational coordinates instead is exact, and the result
@@ -323,7 +347,7 @@ def claim_power_scales_coordinates():
     check("the result is still a Point", isinstance(doubled, hv.Point), "rank=%d" % doubled.rank())
     check(
         "and recovers on the same frame",
-        hv.recover_point(*ANCHOR, [a, b, c], doubled.core()).coords() == doubled.coords(),
+        hv.recover_point(*ID, f, doubled.core()).coords() == doubled.coords(),
         "round trip holds after scaling",
     )
 
@@ -336,18 +360,18 @@ def claim_power_scales_coordinates():
         "%s" % (halved.coords(),),
     )
 
-    # power(0) puts every coordinate at the origin, which is the bare ANCHOR —
-    # not the identity vector, which is exactly what the anchor exists to avoid.
-    origin = p.power(0)
+    # power(0) puts every coordinate at zero, which is the frame's bare ORIGIN
+    # — not the identity vector, which is what giving the frame an origin avoids.
+    zero = p.power(0)
     check(
         "power(0) is the origin",
-        origin.coords() == [(0, 1)] * RANK,
-        "%s" % (origin.coords(),),
+        zero.coords() == [(0, 1)] * RANK,
+        "%s" % (zero.coords(),),
     )
     check(
-        "and the origin is the bare anchor, not the identity",
-        origin.stable_hash() == hv.Sparkle(MODEL, *ANCHOR).stable_hash() and not origin.core().is_identity(),
-        "anchored",
+        "and it is the frame's bare origin, not the identity",
+        zero.stable_hash() == origin().stable_hash() and not zero.core().is_identity(),
+        "origin is a sparkle",
     )
 
 

@@ -19,6 +19,7 @@
         - [Domain & Pod](api/hv/common/domain_pod.md)
         - [Seed128](api/hv/common/seed128.md)
         - [SparseOperation](api/hv/common/sparse_operation.md)
+        - [Frame](api/hv/common/frame.md)
         - [Utilities](api/hv/common/utilities.md)
     - [HyperBinary Types](api/hv/types.md)
         - [PhasorBand 🍡](api/hv/phasor_band.md)
