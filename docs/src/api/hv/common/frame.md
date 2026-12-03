@@ -19,7 +19,7 @@ compatible**. The two sections below say exactly how they differ.
 - `hv.Point(domain, pod, frame, coords)`, `Point.fractional(...)` and
   `Point.from_frame_coords_float(...)` are gone. Use
   `frame.construct_point(domain, pod, coords)` for all three.
-- `recover_point*`, `Point.attach_frame` and `Point.frame()` take or return an
+- `recover_point*`, `Point.from_proto_bytes` and `Point.frame()` take or return an
   `hv.Frame`.
 
 A Point's origin now belongs to its frame, not to its `(domain, pod)`, so
@@ -41,6 +41,7 @@ frame = hv.Frame(axes)                                # origin: the identity
 frame = hv.Frame(axes, hv.Sparkle(model, d, hv.Pod("origin")))
 
 frame.axes()     # the axes, each as the type it was given
+frame.axis(i)    # axis i alone
 frame.origin()   # the origin, or None for the identity
 frame.rank()     # the number of axes
 frame.model()    # the axes' model

@@ -106,15 +106,13 @@ def claim_is_the_bind():
         "%d axes + origin recoverable from the Point" % p.frame().rank(),
     )
 
-    # The STORAGE shape drops the frame: many Points on one frame then cost one
-    # copy of it. A frameless Point is not ready; attaching the frame restores
-    # exactly the same vector.
-    bare = p.detach_frame()
-    back = bare.attach_frame(f)
+    # On the wire a Point carries its frame's fingerprint, not the frame: many
+    # Points on one frame then cost one copy of it, handed back on read.
+    back = hv.Point.from_proto_bytes(p.proto_bytes(), f)
     check(
-        "detach_frame / attach_frame round-trips",
-        not bare.is_ready() and back.is_ready() and hv.equal(back, p),
-        "frame stored once, attached on read",
+        "proto_bytes / from_proto_bytes round-trips against the frame",
+        hv.equal(back, p),
+        "frame stored once, given back on read",
     )
 
 

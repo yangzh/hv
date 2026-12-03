@@ -16,7 +16,9 @@ Points are now built through their frame, and the origin moved from the
 Point's `(domain, pod)` to the frame:
 
 - use `frame.construct_point(domain, pod, coords)` with ints or floats.
-- `recover_point*` and `attach_frame` take an `hv.Frame`, and `frame()` returns one.
+- `recover_point*` take an `hv.Frame`, and `frame()` returns one.
+- A serialized Point carries its frame's fingerprint, not the frame:
+  decode it with `hv.Point.from_proto_bytes(data, frame)`.
 
 See the [changelog](https://github.com/yangzh/hv/blob/main/CHANGELOG.md) for the
 release this landed in.
@@ -53,9 +55,6 @@ p = frame.construct_point(pd, pp, [4100 / 4096, 1.0])
 
 # The origin is spelled 0 on every axis.
 p = frame.construct_point(pd, pp, [0, 0])
-
-# The STORAGE shape, below.
-p = frame.construct_point(pd, pp, [5, 9], keep_frame=False)
 ```
 {{#endtab}}
 {{#endtabs}}
@@ -76,50 +75,35 @@ answer rather than a convenience.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-p.rank()        # axis count — len(coords), whether or not the frame is held
+p.rank()        # axis count, len(coords)
 p.coords()      # [hv.Exponent, ...] in lowest terms; .fractional() gives (num, den)
-p.frame()       # the hv.Frame, or None when not retained
-p.is_ready()    # bool: whether the frame is held
+p.frame()       # the hv.Frame
 ```
 {{#endtab}}
 {{#endtabs}}
 
-## The storage shape: a Point without its frame
+## Storage: the frame is stored once
 
-Many Points usually share one frame, and storing a copy per record is waste.
-`keep_frame=False` keeps the coordinates and drops the frame; store the frame
-once with `frame.proto_bytes()`:
+Many Points usually share one frame, so a Point never carries it on the wire.
+`proto_bytes()` writes the coordinates and the frame's **fingerprint**
+(`frame.stable_hash()`, 8 bytes); store the frame once with
+`frame.proto_bytes()`, and hand it back when decoding:
 
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-stored = frame.construct_point(pd, pp, [5, 9], keep_frame=False)
-stored.is_ready()           # False
-stored.rank()               # 2 — the coordinates are still there
+data = p.proto_bytes()                      # coordinates + frame fingerprint
+back = hv.Point.from_proto_bytes(data, frame)
+hv.equal(back, p)                           # True
 
-live = stored.attach_frame(frame)   # a NEW Point; Points are immutable
-live.is_ready()                     # True
-
-stored = live.detach_frame()        # the same thing from an existing Point
+hv.Point.from_proto_bytes(data, other)      # ValueError: written against frame ...
 ```
 {{#endtab}}
 {{#endtabs}}
 
-The frame still supplies the model and the axis count when `keep_frame=False`;
-it is simply not retained.
-
-<div class="callout callout-warning">
-<div class="callout-title">attach_frame takes the frame on trust</div>
-
-It cannot check what you hand it: nothing in the stored coordinates
-fingerprints the axes, and attaching the **wrong** frame silently reads a
-different position rather than raising. Only the axis count is verified. If
-that matters, materialize and confirm with `recover_point`.
-
-</div>
-
-A non-ready Point's content reads as the **identity**, not the position: it is
-for writing, not computing. Use `is_ready()` to tell the two apart.
+The fingerprint is what makes this safe: a Point is never read under a frame it
+was not written against. The generic `hv.from_message` / `hv.from_proto_bytes`
+have no frame to give, so they refuse a Point.
 
 ## Recovering coordinates from raw offsets
 

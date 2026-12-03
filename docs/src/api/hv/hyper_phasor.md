@@ -92,38 +92,12 @@ $\rho$.
 > question — and unlike a call count it stays honest for an accumulator that was
 > bundled and then subtracted back to **exactly** zero.
 
-### Merging two accumulators
-
-`merge()` adds another accumulator in, segment by segment, masses included:
-
-{{#tabs global="lang"}}
-{{#tab name="Python"}}
-```python
-# Two shards trained apart, combined into the state one would have reached.
-left.merge(right)       # z_i += w_i; mass() adds
-```
-{{#endtab}}
-{{#endtabs}}
-
-That is the whole point: vector addition of two resultants is the maximum-
-likelihood fusion of the two estimates, so sharded training combines exactly
-rather than approximately. It is exact to float rounding — addition does not
-associate, so the two groupings sum in different orders — and bit-exact where
-the grouping does line up, a one-observation operand contributing the very
-product `bundle()` would add.
-
-`bundle()` cannot stand in for it. Its operand is a hypervector, so folding an
-accumulator in that way means `quantize()`ing it first, which gives every
-segment the same weight and discards what each one actually knew: measured,
-$|z|$ correlates 0.717 against the true sum, and at weight 1.0 it silently
-drops 31 of 32 observations. Identity stays the receiver's, as under `bind()`.
-
 ## Reading the accumulator
 
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-ph.angle(seg)            # accumulated phase in radians, [0, 2*pi)
+ph.angle(seg)            # accumulated phase in radians, [-pi, pi)
 ph.magnitude_at(seg)     # resultant length r_i, one segment
 
 ph.magnitude_squared()   # the whole vector: sum_i |z_i|**2
