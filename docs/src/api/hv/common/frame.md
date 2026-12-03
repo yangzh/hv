@@ -6,7 +6,8 @@ an **origin**. It is the one object two different readings share:
 - **`construct_point`** builds a [Point 📍](../point.md), the exact fractional-power
   encoding of an $n$-tuple, which can be recovered back to its coordinates.
 - **`encode`** reads a vector of real inputs as one quantized phase per
-  segment: a frequency encoding, for real-valued features.
+  segment: a frequency encoding, for real-valued features. **`decode`**
+  estimates the inputs back from such a band.
 
 Both read the same axes and add the same origin, but they are **not
 compatible**. The two sections below say exactly how they differ.
@@ -77,7 +78,7 @@ so a phase in $[-\pi, \pi)$, symmetric about zero.
 | returns | `Point` | `PhasorBand` |
 | per segment | $O + \sum_k \mathrm{trunc}(s(o_k)\, c_k)$, truncated per axis | $\mathrm{round}(O + \sum_k s(o_k)\, x_k)$, rounded once |
 | coordinates kept | yes, as exact `Exponent`s | no |
-| recoverable | yes, by an exact solve | not from Python |
+| recoverable | yes, by an exact solve | approximately, by `decode` |
 
 $O$ is the origin's offset; it is a phase in both, added once and never scaled.
 
@@ -129,6 +130,38 @@ distribution of the axes' frequencies decides how similarity falls off with
 $x - x'$. Sparkle axes have uniform phases, so the frequencies are uniform on
 $[-\pi, \pi)$. A random origin, such as `hv.PhasorBand.random(hv.d0(), hv.p0(), so)`,
 keeps the encoding off the identity at $x = 0$.
+
+## `decode`: the inputs back from a band
+
+{{#tabs global="lang"}}
+{{#tab name="Python"}}
+```python
+band = frame.encode(hv.d0(), hv.p0(), [0.3, -0.2])
+frame.decode(band)              # ≈ [0.3, -0.2], searching [-1, 1) per axis
+frame.decode(band, -3.0, 3.0)   # a wider window, for inputs that need it
+```
+{{#endtab}}
+{{#endtabs}}
+
+`decode` is `encode`'s inverse, and it is an **estimate**, not an exact solve.
+`encode` rounds each segment once, so each phase is off by up to half a step.
+Least squares over all $M$ segments then averages that noise down to about
+$1/(W\sqrt{M})$, which is $W^{-1.5}$ since $M = W$:
+2e-4 at 8-bit, 2.6e-5 at 10-bit, 2.8e-6 at 12-bit.
+That is the resolution the offsets carry, so a wider model decodes more sharply.
+
+**The window `[lo, hi)` is where the search looks**, and it defaults to $[-1, 1)$.
+`encode` never sees the range its inputs span, so only the caller knows it.
+A width of 1 lands every time through 8 axes.
+A width of 4 needs restarts, and stops working near 8 axes,
+because the number of candidate lobes grows as $\text{width}^{\text{axes}}$.
+Pass the range the inputs actually occupy: standardized inputs, for example, often need $[-3, 3)$.
+
+**A miss raises rather than returning a wrong answer.**
+A landed solve scores 1.000 and a miss scores under 0.13, so `decode` tells the two apart and raises `HvError` on a miss:
+the window was too wide, or the band is not this frame's.
+The one thing the score cannot check is a near-zero input, which the origin explains on any frame;
+the answer there is near the truth anyway.
 
 ## See also
 
