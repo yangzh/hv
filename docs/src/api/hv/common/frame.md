@@ -113,14 +113,14 @@ See [Point 📍](../point.md) for the rest.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-band = frame.encode([0.31, -2.7])     # one real value per axis
+band = frame.encode(hv.Domain("feature"), hv.Pod("row7"), [0.31, -2.7])  # one real value per axis
 ```
 {{#endtab}}
 {{#endtabs}}
 
 Each segment is $\mathrm{round}(O + \sum_k (o_k - W/2)\, x_k)$: the axes are
 frequencies, the inputs scale them, and the origin is a phase added once. The
-result is a `PhasorBand` seeded `d0`/`p0`; no coordinates are kept.
+result is a `PhasorBand` carrying the given domain and pod; no coordinates are kept.
 
 **Whatever the axes carry sets the similarity.** Two encodings agree on segment
 $i$ when $\sum_k (o_{k,i} - W/2)(x_k - x'_k)$ is near a whole ring, so the
