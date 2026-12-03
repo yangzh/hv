@@ -11,7 +11,7 @@ hv.hamming(a, b)        # Hamming distance: 2 * (M - overlap), 0..2M
 
 hv.lee_distance(a, b)   # Lee distance: mean circular gap, 0..W/2
 
-hv.alignment(a, b)      # Cosine similarity in angle space, -1..1
+hv.cosine_similarity(a, b)  # Cosine similarity in angle space, -1..1
 
 hv.equal(a, b)          # Equality check
 ```
