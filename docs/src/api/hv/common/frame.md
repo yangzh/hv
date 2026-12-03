@@ -19,8 +19,8 @@ compatible**. The two sections below say exactly how they differ.
 - `hv.Point(domain, pod, frame, coords)`, `Point.fractional(...)` and
   `Point.from_frame_coords_float(...)` are gone. Use
   `frame.construct_point(domain, pod, coords)` for all three.
-- `recover_point*`, `Point.from_proto_bytes` and `Point.frame()` take or return an
-  `hv.Frame`.
+- `recover_point*` and `Point.frame()` take or return an `hv.Frame`, and
+  `hv.from_proto_bytes` / `hv.from_message` take `frames=` to decode Points.
 
 A Point's origin now belongs to its frame, not to its `(domain, pod)`, so
 **Points stored before this change decode to different vectors**. See the

@@ -108,7 +108,7 @@ def claim_is_the_bind():
 
     # On the wire a Point carries its frame's fingerprint, not the frame: many
     # Points on one frame then cost one copy of it, handed back on read.
-    back = hv.Point.from_proto_bytes(p.proto_bytes(), f)
+    back = hv.from_proto_bytes(p.proto_bytes(), frames=[f])
     check(
         "proto_bytes / from_proto_bytes round-trips against the frame",
         hv.equal(back, p),

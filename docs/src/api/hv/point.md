@@ -18,7 +18,7 @@ Point's `(domain, pod)` to the frame:
 - use `frame.construct_point(domain, pod, coords)` with ints or floats.
 - `recover_point*` take an `hv.Frame`, and `frame()` returns one.
 - A serialized Point carries its frame's fingerprint, not the frame:
-  decode it with `hv.Point.from_proto_bytes(data, frame)`.
+  decode it with `hv.from_proto_bytes(data, frames=[frame])`.
 
 See the [changelog](https://github.com/yangzh/hv/blob/main/CHANGELOG.md) for the
 release this landed in.
@@ -93,17 +93,19 @@ Many Points usually share one frame, so a Point never carries it on the wire.
 {{#tab name="Python"}}
 ```python
 data = p.proto_bytes()                      # coordinates + frame fingerprint
-back = hv.Point.from_proto_bytes(data, frame)
+back = hv.from_proto_bytes(data, frames=[frame])
 hv.equal(back, p)                           # True
 
-hv.Point.from_proto_bytes(data, other)      # ValueError: written against frame ...
+hv.from_proto_bytes(data, frames=[other])   # ValueError: ... not among the 1 ...
+hv.from_proto_bytes(data)                   # ValueError: no frame ...
 ```
 {{#endtab}}
 {{#endtabs}}
 
 The fingerprint is what makes this safe: a Point is never read under a frame it
-was not written against. The generic `hv.from_message` / `hv.from_proto_bytes`
-have no frame to give, so they refuse a Point.
+was not written against. `frames=` may hold several frames, and the fingerprint
+picks the right one, so a composite holding Points on different frames decodes in
+one call; `hv.from_message(msg, frames=[...])` works the same way.
 
 ## Recovering coordinates from raw offsets
 
