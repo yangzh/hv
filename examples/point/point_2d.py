@@ -167,7 +167,7 @@ def claim_recover_from_raw():
         # .core() materializes the recipe into offsets. The coordinates were
         # SPENT into them when the vector was built — there is no field to read.
         raw = p.core()
-        got = f.recover_point(*ID, raw)
+        got = f.recover_point(raw, *ID)
 
         # Exact, because an integer power never truncates: floor(o*c) == o*c,
         # so the equations hold with no error term at all.
@@ -190,7 +190,7 @@ def claim_surplus_equations_verify():
     # return SOMETHING from any 2 equations, so it is the other 1022 that catch
     # it.
     try:
-        f.recover_point(*ID, hv.Sparkle(MODEL, hv.d0(), "not-on-this-frame"))
+        f.recover_point(hv.Sparkle(MODEL, hv.d0(), "not-on-this-frame"), *ID)
         check("a foreign vector is rejected", False, "recovered anyway")
     except ValueError as e:
         check("a foreign vector is rejected", "not a point" in str(e), str(e).split("—")[-1].strip()[:34])
@@ -200,7 +200,7 @@ def claim_surplus_equations_verify():
     # identical offsets denote different positions under different bases, which
     # is also why the frame travels on the wire.
     try:
-        frame("u", "v").recover_point(*ID, raw)
+        frame("u", "v").recover_point(raw, *ID)
         check("the same raw under another frame is rejected", False, "recovered anyway")
     except ValueError:
         check("the same raw under another frame is rejected", True, "same offsets, other bases")
@@ -210,7 +210,7 @@ def claim_surplus_equations_verify():
     # equations reject.
     wrong = hv.Frame(f.axes(), hv.Sparkle(MODEL, hv.Domain("plane"), hv.Pod("elsewhere")))
     try:
-        wrong.recover_point(*ID, raw)
+        wrong.recover_point(raw, *ID)
         check("a wrong origin leaves noise the solver rejects", False, "recovered anyway")
     except ValueError:
         check("a wrong origin leaves noise the solver rejects", True, "same bases, other origin")
@@ -231,8 +231,8 @@ def claim_modulo_w():
     check("Point[3+W,7] is the same vector as Point[3,7]", hv.equal(wrapped, p), "W=%d" % W)
     check(
         "recovery returns the representative in [0,W)",
-        f.recover_point(*ID, wrapped.core()).coords() == [(3, 1), (7, 1)],
-        "%s" % f.recover_point(*ID, wrapped.core()).coords(),
+        f.recover_point(wrapped.core(), *ID).coords() == [(3, 1), (7, 1)],
+        "%s" % f.recover_point(wrapped.core(), *ID).coords(),
     )
 
 
@@ -240,7 +240,7 @@ def claim_modulo_w():
 # "Fractional coordinates on a 1/2**level grid recover too, via a lattice."
 # --------------------------------------------------------------------------
 def claim_fractional():
-    print("\nrecover_point_fractional reads a continuous coordinate back")
+    print("\nrecover_point_grid reads a continuous coordinate back")
     f = frame("x-axis", "y-axis")
 
     # Keep fractional exponents at or ABOVE 1. Below 1 the encoding degenerates:
@@ -257,7 +257,7 @@ def claim_fractional():
         # small unknown error and this is no longer a solve but a closest-vector
         # problem: LLL reduces a lattice over a few segments to place the
         # answer, then a polish pass scores it against all 1024.
-        got = f.recover_point_fractional(*ID, p.core(), level)
+        got = f.recover_point_grid(p.core(), level, *ID)
         check(
             "level=%-2d  A=(%d,%d) recovered" % (level, a0, a1),
             hv.equal(got, p),
@@ -268,7 +268,7 @@ def claim_fractional():
     q = f.new_point(*ID, [5, 9])
     check(
         "level=0 is the integer grid",
-        f.recover_point_fractional(*ID, q.core(), 0).coords() == [(5, 1), (9, 1)],
+        f.recover_point_grid(q.core(), 0, *ID).coords() == [(5, 1), (9, 1)],
         "exact path, no lattice",
     )
 
@@ -333,7 +333,7 @@ def claim_noisy():
     # perturbed, it is randomized. And the all-segments check then rejects even
     # a clean solve. So one bad offset out of 1024 is fatal.
     try:
-        f.recover_point(*ID, corrupt(1))
+        f.recover_point(corrupt(1), *ID)
         check("one bad offset defeats recover_point", False, "recovered anyway")
     except ValueError:
         check("one bad offset defeats recover_point", True, "1 of 1024 segments is enough")
@@ -344,7 +344,7 @@ def claim_noisy():
     # probability (1-f)**rank for a corrupted fraction f — so low rank tolerates
     # a lot. At rank 2 that is (1-f)**2, and it holds up remarkably far.
     for bad in (1, 5, 50, 200, 500):
-        got, reported = f.recover_point_noisy(*ID, corrupt(bad), bad)
+        got, reported = f.recover_point_noisy(corrupt(bad), bad, *ID)
         check(
             "%3d/%d corrupted: coords recovered exactly" % (bad, W),
             got.coords() == p.coords() and reported == bad,
@@ -357,7 +357,7 @@ def claim_noisy():
     # corrupted": its best score sits at chance (about M/W = 1 segment), miles
     # below any budget a caller would grant.
     try:
-        f.recover_point_noisy(*ID, hv.Sparkle(MODEL, hv.d0(), "stranger"), 500)
+        f.recover_point_noisy(hv.Sparkle(MODEL, hv.d0(), "stranger"), 500, *ID)
         check("a foreign vector is not mistaken for corruption", False, "recovered anyway")
     except ValueError as e:
         check(
@@ -367,7 +367,7 @@ def claim_noisy():
         )
 
     # A zero budget is exactly recover_point, brittleness included.
-    got, reported = f.recover_point_noisy(*ID, p.core(), 0)
+    got, reported = f.recover_point_noisy(p.core(), 0, *ID)
     check("max_bad=0 is the plain exact solve", reported == 0 and hv.equal(got, p), "reported 0 bad")
 
 
@@ -377,9 +377,9 @@ def main():
     claim_frame_rules()
     claim_is_the_bind()
     # The three ways to read coordinates back, each on its own.
-    claim_recover_from_raw()  # recover_point            — exact solve
-    claim_fractional()  # recover_point_fractional — lattice
-    claim_noisy()  # recover_point_noisy      — RANSAC
+    claim_recover_from_raw()  # recover_point        — exact solve
+    claim_fractional()  # recover_point_grid   — lattice
+    claim_noisy()  # recover_point_noisy  — RANSAC
     claim_surplus_equations_verify()
     claim_modulo_w()
     claim_level_buys_codes_not_resolution()

@@ -110,19 +110,21 @@ one call; `hv.from_message(msg, frames=[...])` works the same way.
 ## Recovering coordinates from raw offsets
 
 Given a frame and any hypervector, the coordinates can be solved for. Three
-functions, in increasing cost and tolerance:
+methods on the frame, in increasing cost and tolerance:
 
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
 # The frame's origin is RELEASED from raw before the solve, so recovery needs
-# the SAME frame, origin included. domain/pod only label the returned Point.
-frame.recover_point(pd, pp, raw)                 # exact solve
-frame.recover_point_fractional(pd, pp, raw, 12)  # 1 / 2**12 grid
+# the SAME frame, origin included. domain/pod only label the returned Point,
+# so they come last and default to the empty hv.d0() / hv.p0().
+frame.recover_point(raw)                    # exact solve
+frame.recover_point(raw, pd, pp)            # the same, labelled
+frame.recover_point_grid(raw, 12, pd, pp)   # 1 / 2**12 grid
 
 # Integer, tolerating up to max_bad corrupted segments. Returns the Point AND
 # how many segments disagreed; max_bad=0 is exactly recover_point.
-point, bad = frame.recover_point_noisy(pd, pp, raw, 8)
+point, bad = frame.recover_point_noisy(raw, 8, pd, pp)
 ```
 {{#endtab}}
 {{#endtabs}}
@@ -130,7 +132,7 @@ point, bad = frame.recover_point_noisy(pd, pp, raw, 8)
 | | method | tolerates corruption | practical rank |
 |---|---|---|---|
 | `recover_point` | exact modular solve | no | any |
-| `recover_point_fractional` | lattice reduction (LLL + Babai), then polish | no | 10-bit: through 16; 8-bit: through 8 |
+| `recover_point_grid` | lattice reduction (LLL + Babai), then polish | no | 10-bit: through 16; 8-bit: through 8 |
 | `recover_point_noisy` | consensus over random segment subsets (RANSAC) | yes, up to `max_bad` | tolerance falls with rank — see below |
 
 **The fractional grid has a floor.** A power *truncates*, and reads each axis

@@ -17,9 +17,9 @@ already spent its exponents into its offsets, cannot.
 Reading coordinates back off a raw vector has three routines, one per regime,
 and this script exercises each separately:
 
-    recover_point            integer coordinates    exact solve, mod W
-    recover_point_fractional a 1/2**level grid       LLL lattice + polish
-    recover_point_noisy      corrupted offsets       RANSAC over the solve
+    recover_point        integer coordinates    exact solve, mod W
+    recover_point_grid   a 1/2**level grid      LLL lattice + polish
+    recover_point_noisy  corrupted offsets      RANSAC over the solve
 
     pip install kongming-rs-hv
     python point_3d.py
@@ -128,7 +128,7 @@ def claim_recover_point():
     # 3 unknowns: Gaussian elimination solves it, the surplus verifies.
     for coords in ([11, 28, 45], [0, 0, 1], [1, 0, 0], [W - 1, 1, W - 2], [512, 512, 512]):
         p = f.new_point(*ID, coords)
-        got = f.recover_point(*ID, p.core())
+        got = f.recover_point(p.core(), *ID)
         check(
             "coords %-18s recovered exactly" % (coords,),
             got.coords() == p.coords() and hv.equal(got, p),
@@ -143,7 +143,7 @@ def claim_recover_point():
         fm = frame(RANK, "m", m)
         want = [3, 7, 11]
         p = fm.new_point(*ID, want)
-        got = fm.recover_point(*ID, p.core())
+        got = fm.recover_point(p.core(), *ID)
         check(
             "%-14s exact at rank 3" % name.replace("MODEL_", ""),
             got.coords() == p.coords(),
@@ -152,10 +152,10 @@ def claim_recover_point():
 
 
 # --------------------------------------------------------------------------
-# "recover_point_fractional: a 1/2**level grid, via lattice reduction."
+# "recover_point_grid: a 1/2**level grid, via lattice reduction."
 # --------------------------------------------------------------------------
-def claim_recover_point_fractional():
-    print("\nrecover_point_fractional — LLL + polish, rank 3")
+def claim_recover_point_grid():
+    print("\nrecover_point_grid — LLL + polish, rank 3")
     f = frame()
 
     # Now the power TRUNCATES, so the equations hold only up to a small unknown
@@ -171,7 +171,7 @@ def claim_recover_point_fractional():
         den = 1 << level
         vals = [137 % den, 901 % den, 55 % den]
         p = f.new_point(*ID, [1 + v / den for v in vals])
-        got = f.recover_point_fractional(*ID, p.core(), level)
+        got = f.recover_point_grid(p.core(), level, *ID)
         check(
             "level=%-2d  A=%-16s recovered" % (level, vals),
             hv.equal(got, p),
@@ -190,7 +190,7 @@ def claim_recover_point_fractional():
     # The lattice runs in 64-bit integers, so level + the model's sparsity bits
     # is capped at 28. Past that it refuses rather than overflowing silently.
     try:
-        f.recover_point_fractional(*ID, f.new_point(*ID, [1, 1, 1]).core(), 19)
+        f.recover_point_grid(f.new_point(*ID, [1, 1, 1]).core(), 19, *ID)
         check("level past the 28-bit lattice budget is refused", False, "accepted anyway")
     except ValueError as e:
         check(
@@ -214,7 +214,7 @@ def claim_recover_point_noisy():
     # group with no notion of "close", so a corrupted offset among the three
     # the elimination pivots on does not perturb the answer — it randomizes it.
     try:
-        f.recover_point(*ID, corrupt(raw, 1, rng))
+        f.recover_point(corrupt(raw, 1, rng), *ID)
         check("one bad offset defeats recover_point", False, "recovered anyway")
     except ValueError:
         check("one bad offset defeats recover_point", True, "1 of %d segments is enough" % W)
@@ -224,7 +224,7 @@ def claim_recover_point_noisy():
     # best. A draw is usable when its pivot rows are clean — probability
     # (1-f)**rank for a corrupted fraction f.
     for bad in (1, 50, 200, 400):
-        got, reported = f.recover_point_noisy(*ID, corrupt(raw, bad, rng), bad)
+        got, reported = f.recover_point_noisy(corrupt(raw, bad, rng), bad, *ID)
         check(
             "%3d/%d (%2d%%) corrupted: exact" % (bad, W, 100 * bad // W),
             got.coords() == p.coords() and reported == bad,
@@ -236,7 +236,7 @@ def claim_recover_point_noisy():
     # Which also means a foreign vector cannot pass as "merely very corrupted":
     # its best score sits at chance, about W/segment_size = 1 segment.
     try:
-        f.recover_point_noisy(*ID, hv.Sparkle(MODEL, hv.d0(), "stranger"), 600)
+        f.recover_point_noisy(hv.Sparkle(MODEL, hv.d0(), "stranger"), 600, *ID)
         check("a foreign vector is not mistaken for corruption", False, "recovered anyway")
     except ValueError as e:
         check(
@@ -259,7 +259,7 @@ def claim_recover_point_noisy():
             coords = [rng.randrange(1, W) for _ in range(rank)]
             q = fr.new_point(*ID, coords)
             try:
-                got, _ = fr.recover_point_noisy(*ID, corrupt(q.core(), bad, rng), bad)
+                got, _ = fr.recover_point_noisy(corrupt(q.core(), bad, rng), bad, *ID)
                 ok += got.coords() == q.coords()
             except ValueError:
                 pass
@@ -345,7 +345,7 @@ def claim_power_scales_coordinates():
     check("the result is still a Point", isinstance(doubled, hv.Point), "rank=%d" % doubled.rank())
     check(
         "and recovers on the same frame",
-        f.recover_point(*ID, doubled.core()).coords() == doubled.coords(),
+        f.recover_point(doubled.core(), *ID).coords() == doubled.coords(),
         "round trip holds after scaling",
     )
 
@@ -382,7 +382,7 @@ def main():
     claim_is_the_bind()
     # The three ways to read coordinates back, each on its own.
     claim_recover_point()  # exact solve
-    claim_recover_point_fractional()  # lattice
+    claim_recover_point_grid()  # lattice
     claim_recover_point_noisy()  # RANSAC
     claim_why_coords_are_kept()
     claim_power_scales_coordinates()

@@ -21,7 +21,7 @@ compatible**. The two sections below say exactly how they differ.
   `Point.from_frame_coords_float(...)` are gone. Use
   `frame.new_point(domain, pod, coords)` for all three.
 - `hv.recover_point*` are now methods on the frame, e.g.
-  `frame.recover_point(domain, pod, raw)`; `Point.frame()` returns an `hv.Frame`,
+  `frame.recover_point(raw, domain, pod)`; `Point.frame()` returns an `hv.Frame`,
   and `hv.from_proto_bytes` / `hv.from_message` take `frames=` to decode Points.
 
 A Point's origin now belongs to its frame, not to its `(domain, pod)`, so
