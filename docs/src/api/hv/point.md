@@ -31,8 +31,8 @@ because **bind is not exactly additive on these codes** due to roundoff errors:
 $$K^x \otimes K^y \neq K^{x+y}$$
 
 The two disagree on about half the segments, because
-$\lfloor u \rfloor + \lfloor v \rfloor$ loses 1 against
-$\lfloor u + v \rfloor$. So coordinate
+$\mathrm{trunc}(u) + \mathrm{trunc}(v)$ can lose 1 against
+$\mathrm{trunc}(u + v)$. So coordinate
 arithmetic has to happen on the rationals and truncate **once**, at
 materialization. A Point keeps one coordinate per axis and can do that.
 
@@ -144,14 +144,14 @@ point, bad = hv.recover_point_noisy(pd, pp, frame, raw, 8)
 | | method | tolerates corruption | practical rank |
 |---|---|---|---|
 | `recover_point` | exact modular solve | no | any |
-| `recover_point_fractional` | lattice reduction (LLL + Babai), then polish | no | 10-bit and up: through 10; 8-bit: about 4 |
+| `recover_point_fractional` | lattice reduction (LLL + Babai), then polish | no | 10-bit: through 16; 8-bit: through 8 |
 | `recover_point_noisy` | consensus over random segment subsets (RANSAC) | yes, up to `max_bad` | tolerance falls with rank — see below |
 
-**The fractional grid has a floor.** A power *truncates*, so a coordinate delta
-below $2^{\text{level}} / M$ moves no segment at all. Inside that plateau the
-position is genuinely indistinguishable from the origin — the information is not
-in the vector, so no solver recovers it. At level 12 and $M = 1024$ that is a
-delta under 4.
+**The fractional grid has a floor.** A power *truncates*, and reads each axis
+offset signed, so $|s| \le W/2$: a coordinate delta below $2^{\text{level}+1} / W$
+moves no segment at all. Inside that plateau the position is genuinely
+indistinguishable from the origin — the information is not in the vector, so no
+solver recovers it. At level 12 and $W = 1024$ that is a numerator delta under 8.
 
 **Noise tolerance costs rank.** A random subset of $n$ segments is usable only
 when its pivot rows are all clean, which has probability $(1-f)^n$ — so the
@@ -169,7 +169,7 @@ frame at all still raises, rather than passing as heavily corrupted.
 > chance with no slope toward the right answer. A resonator needs the score to
 > degrade smoothly as it approaches the solution, and it also discards the very
 > structure that makes the solve possible — FPE offsets are
-> $\lfloor o \cdot a \rfloor$, *linear* in the exponent.
+> $\mathrm{trunc}(s(o) \cdot a)$, *linear* in the exponent.
 
 ## Comparing Points
 

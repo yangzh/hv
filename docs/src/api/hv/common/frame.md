@@ -67,30 +67,30 @@ assert hv.Frame.from_proto_bytes(raw) == frame
 
 ## Two readings of one frame
 
-An axis offset $o$ is a phase $2\pi o / W$ on a ring of $W$ steps.
+An axis offset $o$ is a phase $2\pi o / W$ on a ring of $W$ steps. Both readings
+take it on the **principal branch**: the signed value $s(o)$ in $[-W/2, W/2)$,
+so a phase in $[-\pi, \pi)$, symmetric about zero.
 
 | | `construct_point` | `encode` |
 |---|---|---|
 | returns | `Point` | `PhasorBand` |
-| axis offset read as | a phase in $[0, 2\pi)$, at face value | a **frequency** in $[-\pi, \pi)$: turned half a ring, $o - W/2$ |
-| per segment | $O + \sum_k \lfloor o_k c_k \rfloor$, floored per axis | $\mathrm{round}(O + \sum_k (o_k - W/2)\, x_k)$, rounded once |
+| per segment | $O + \sum_k \mathrm{trunc}(s(o_k)\, c_k)$, truncated per axis | $\mathrm{round}(O + \sum_k s(o_k)\, x_k)$, rounded once |
 | coordinates kept | yes, as exact `Exponent`s | no |
 | recoverable | yes, by an exact solve | not from Python |
 
 $O$ is the origin's offset; it is a phase in both, added once and never scaled.
 
-**Why `encode` turns the axes.** A frequency multiplies a *real* input, and a
-multiplier is not periodic: read at face value, an offset meant as $-67$ comes
-back as $W - 67$, a wave about 14 times faster. Turning half a ring puts every
-axis in $[-\pi, \pi)$. On a random axis the turn changes nothing about the
-distribution of frequencies; it matters for a frame whose offsets were
-*written* as frequency $+ W/2$.
+**They are the same reading, rounded differently.** At integer inputs
+`encode(x)` is exactly the Point at `x`. At fractional inputs the two agree to
+within about one ring step per axis: the Point truncates each axis's power,
+while `encode` rounds the whole sum once.
 
-**Why they do not agree.** The turn alone moves an encode by half a ring for
-every unit of input, so at integer inputs `encode(x)` is the Point at `x` turned
-by $(W/2)\sum_k x_k$: the same vector when the inputs sum to an even number, and
-half a ring away when the sum is odd. At fractional inputs they also round
-differently. Use one reading per frame and do not compare across them.
+**Why signed.** A frequency multiplies a *real* input, and a multiplier is not
+periodic: read as $[0, W)$, an offset meant as $-67$ comes back as $W - 67$, a
+wave about 14 times faster. Reading it signed keeps every axis in
+$[-\pi, \pi)$, so the frequencies are symmetric about zero: flipping the sign of
+one input does not change how similarity falls off. The one jump in the reading
+sits at $W/2$, the fastest frequency, where it does the least harm.
 
 ## `construct_point`: a Point on this frame
 
@@ -118,12 +118,12 @@ band = frame.encode(hv.Domain("feature"), hv.Pod("row7"), [0.31, -2.7])  # one r
 {{#endtab}}
 {{#endtabs}}
 
-Each segment is $\mathrm{round}(O + \sum_k (o_k - W/2)\, x_k)$: the axes are
+Each segment is $\mathrm{round}(O + \sum_k s(o_k)\, x_k)$: the axes are
 frequencies, the inputs scale them, and the origin is a phase added once. The
 result is a `PhasorBand` carrying the given domain and pod; no coordinates are kept.
 
 **Whatever the axes carry sets the similarity.** Two encodings agree on segment
-$i$ when $\sum_k (o_{k,i} - W/2)(x_k - x'_k)$ is near a whole ring, so the
+$i$ when $\sum_k s(o_{k,i})(x_k - x'_k)$ is near a whole ring, so the
 distribution of the axes' frequencies decides how similarity falls off with
 $x - x'$. Sparkle axes have uniform phases, so the frequencies are uniform on
 $[-\pi, \pi)$. A random origin, such as `hv.PhasorBand.random(hv.d0(), hv.p0(), so)`,
