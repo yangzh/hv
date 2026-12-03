@@ -85,14 +85,14 @@ def claim_is_the_bind():
     f = frame()
     a, b, c = f.axes()
 
-    p = f.construct_point(*ID, [11, 28, 45])
+    p = f.new_point(*ID, [11, 28, 45])
     # The frame's origin binds in alongside the three raised bases.
     by_hand = hv.bind(
         origin(),
         hv.bind(hv.bind(a.power(11), b.power(28)), c.power(45)),
     )
     check(
-        "construct_point([11,28,45]) == bind(O, three powers)",
+        "new_point([11,28,45]) == bind(O, three powers)",
         p.stable_hash() == by_hand.stable_hash(),
         "rank=%d  hash 0x%016x" % (p.rank(), p.stable_hash()),
     )
@@ -127,8 +127,8 @@ def claim_recover_point():
     # so each segment gives one exact linear equation mod W. 1024 equations,
     # 3 unknowns: Gaussian elimination solves it, the surplus verifies.
     for coords in ([11, 28, 45], [0, 0, 1], [1, 0, 0], [W - 1, 1, W - 2], [512, 512, 512]):
-        p = f.construct_point(*ID, coords)
-        got = hv.recover_point(*ID, f, p.core())
+        p = f.new_point(*ID, coords)
+        got = f.recover_point(*ID, p.core())
         check(
             "coords %-18s recovered exactly" % (coords,),
             got.coords() == p.coords() and hv.equal(got, p),
@@ -142,8 +142,8 @@ def claim_recover_point():
         m = getattr(hv, name)
         fm = frame(RANK, "m", m)
         want = [3, 7, 11]
-        p = fm.construct_point(*ID, want)
-        got = hv.recover_point(*ID, fm, p.core())
+        p = fm.new_point(*ID, want)
+        got = fm.recover_point(*ID, p.core())
         check(
             "%-14s exact at rank 3" % name.replace("MODEL_", ""),
             got.coords() == p.coords(),
@@ -170,8 +170,8 @@ def claim_recover_point_fractional():
     for level in (8, 10, 12):
         den = 1 << level
         vals = [137 % den, 901 % den, 55 % den]
-        p = f.construct_point(*ID, [1 + v / den for v in vals])
-        got = hv.recover_point_fractional(*ID, f, p.core(), level)
+        p = f.new_point(*ID, [1 + v / den for v in vals])
+        got = f.recover_point_fractional(*ID, p.core(), level)
         check(
             "level=%-2d  A=%-16s recovered" % (level, vals),
             hv.equal(got, p),
@@ -190,7 +190,7 @@ def claim_recover_point_fractional():
     # The lattice runs in 64-bit integers, so level + the model's sparsity bits
     # is capped at 28. Past that it refuses rather than overflowing silently.
     try:
-        hv.recover_point_fractional(*ID, f, f.construct_point(*ID, [1, 1, 1]).core(), 19)
+        f.recover_point_fractional(*ID, f.new_point(*ID, [1, 1, 1]).core(), 19)
         check("level past the 28-bit lattice budget is refused", False, "accepted anyway")
     except ValueError as e:
         check(
@@ -207,14 +207,14 @@ def claim_recover_point_noisy():
     print("\nrecover_point_noisy — RANSAC over the solve, rank 3")
     rng = random.Random(11)
     f = frame()
-    p = f.construct_point(*ID, [11, 28, 45])
+    p = f.new_point(*ID, [11, 28, 45])
     raw = p.core()
 
     # The exact solve is brittle on purpose. Coordinates live in a modular
     # group with no notion of "close", so a corrupted offset among the three
     # the elimination pivots on does not perturb the answer — it randomizes it.
     try:
-        hv.recover_point(*ID, f, corrupt(raw, 1, rng))
+        f.recover_point(*ID, corrupt(raw, 1, rng))
         check("one bad offset defeats recover_point", False, "recovered anyway")
     except ValueError:
         check("one bad offset defeats recover_point", True, "1 of %d segments is enough" % W)
@@ -224,7 +224,7 @@ def claim_recover_point_noisy():
     # best. A draw is usable when its pivot rows are clean — probability
     # (1-f)**rank for a corrupted fraction f.
     for bad in (1, 50, 200, 400):
-        got, reported = hv.recover_point_noisy(*ID, f, corrupt(raw, bad, rng), bad)
+        got, reported = f.recover_point_noisy(*ID, corrupt(raw, bad, rng), bad)
         check(
             "%3d/%d (%2d%%) corrupted: exact" % (bad, W, 100 * bad // W),
             got.coords() == p.coords() and reported == bad,
@@ -236,7 +236,7 @@ def claim_recover_point_noisy():
     # Which also means a foreign vector cannot pass as "merely very corrupted":
     # its best score sits at chance, about W/segment_size = 1 segment.
     try:
-        hv.recover_point_noisy(*ID, f, hv.Sparkle(MODEL, hv.d0(), "stranger"), 600)
+        f.recover_point_noisy(*ID, hv.Sparkle(MODEL, hv.d0(), "stranger"), 600)
         check("a foreign vector is not mistaken for corruption", False, "recovered anyway")
     except ValueError as e:
         check(
@@ -257,9 +257,9 @@ def claim_recover_point_noisy():
         ok = 0
         for _ in range(trials):
             coords = [rng.randrange(1, W) for _ in range(rank)]
-            q = fr.construct_point(*ID, coords)
+            q = fr.new_point(*ID, coords)
             try:
-                got, _ = hv.recover_point_noisy(*ID, fr, corrupt(q.core(), bad, rng), bad)
+                got, _ = fr.recover_point_noisy(*ID, corrupt(q.core(), bad, rng), bad)
                 ok += got.coords() == q.coords()
             except ValueError:
                 pass
@@ -316,7 +316,7 @@ def claim_why_coords_are_kept():
     # rounding — compare by cross-multiplying rather than by the digits.
     # Floats on the grid are exact dyadic fractions; 1.0 and 2.0 land as the
     # integers 1 and 2, exactly where int coordinates would.
-    p = frame().construct_point(*ID, [1 + 300 / den, 1.0, 2.0])
+    p = frame().new_point(*ID, [1 + 300 / den, 1.0, 2.0])
     num, d = p.coords()[0].fractional()
     check(
         "a Point stores the exact rational (reduced, not rounded)",
@@ -331,7 +331,7 @@ def claim_why_coords_are_kept():
 def claim_power_scales_coordinates():
     print("\nPoint.power scales every coordinate exactly — (b**c)**k == b**(ck)")
     f = frame()
-    p = f.construct_point(*ID, [11, 28, 45])
+    p = f.new_point(*ID, [11, 28, 45])
 
     # Folding k into the materialized vector's exponent would truncate a SECOND
     # time. Scaling the rational coordinates instead is exact, and the result
@@ -345,7 +345,7 @@ def claim_power_scales_coordinates():
     check("the result is still a Point", isinstance(doubled, hv.Point), "rank=%d" % doubled.rank())
     check(
         "and recovers on the same frame",
-        hv.recover_point(*ID, f, doubled.core()).coords() == doubled.coords(),
+        f.recover_point(*ID, doubled.core()).coords() == doubled.coords(),
         "round trip holds after scaling",
     )
 

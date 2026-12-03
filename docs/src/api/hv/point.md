@@ -15,8 +15,8 @@ the same offsets under a different frame mean a different position.
 Points are now built through their frame, and the origin moved from the
 Point's `(domain, pod)` to the frame:
 
-- use `frame.construct_point(domain, pod, coords)` with ints or floats.
-- `recover_point*` take an `hv.Frame`, and `frame()` returns one.
+- use `frame.new_point(domain, pod, coords)` with ints or floats.
+- recover with `frame.recover_point*(domain, pod, raw)`, and `frame()` returns the frame.
 - A serialized Point carries its frame's fingerprint, not the frame:
   decode it with `hv.from_proto_bytes(data, frames=[frame])`.
 
@@ -48,13 +48,13 @@ axes = [hv.Sparkle(model, d, hv.Pod("b0")), hv.Sparkle(model, d, hv.Pod("b1"))]
 frame = hv.Frame(axes, hv.Sparkle(model, d, hv.Pod("origin")))
 pd, pp = hv.Domain("grid"), hv.Pod("p")
 
-p = frame.construct_point(pd, pp, [5, 9])           # integer coordinates
+p = frame.new_point(pd, pp, [5, 9])           # integer coordinates
 
 # A grid on step 1/2**l is just floats: each is the exact dyadic fraction.
-p = frame.construct_point(pd, pp, [4100 / 4096, 1.0])
+p = frame.new_point(pd, pp, [4100 / 4096, 1.0])
 
 # The origin is spelled 0 on every axis.
-p = frame.construct_point(pd, pp, [0, 0])
+p = frame.new_point(pd, pp, [0, 0])
 ```
 {{#endtab}}
 {{#endtabs}}
@@ -117,12 +117,12 @@ functions, in increasing cost and tolerance:
 ```python
 # The frame's origin is RELEASED from raw before the solve, so recovery needs
 # the SAME frame, origin included. domain/pod only label the returned Point.
-hv.recover_point(pd, pp, frame, raw)                 # exact solve
-hv.recover_point_fractional(pd, pp, frame, raw, 12)  # 1 / 2**12 grid
+frame.recover_point(pd, pp, raw)                 # exact solve
+frame.recover_point_fractional(pd, pp, raw, 12)  # 1 / 2**12 grid
 
 # Integer, tolerating up to max_bad corrupted segments. Returns the Point AND
 # how many segments disagreed; max_bad=0 is exactly recover_point.
-point, bad = hv.recover_point_noisy(pd, pp, frame, raw, 8)
+point, bad = frame.recover_point_noisy(pd, pp, raw, 8)
 ```
 {{#endtab}}
 {{#endtabs}}

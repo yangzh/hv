@@ -3,7 +3,7 @@
 A **frame** is a coordinate system: one hypervector per **axis**, measured from
 an **origin**. It is the one object two different readings share:
 
-- **`construct_point`** builds a [Point 📍](../point.md), the exact fractional-power
+- **`new_point`** builds a [Point 📍](../point.md), the exact fractional-power
   encoding of an $n$-tuple, which can be recovered back to its coordinates.
 - **`encode`** reads a vector of real inputs as one quantized phase per
   segment: a frequency encoding, for real-valued features. **`decode`**
@@ -19,9 +19,10 @@ compatible**. The two sections below say exactly how they differ.
 
 - `hv.Point(domain, pod, frame, coords)`, `Point.fractional(...)` and
   `Point.from_frame_coords_float(...)` are gone. Use
-  `frame.construct_point(domain, pod, coords)` for all three.
-- `recover_point*` and `Point.frame()` take or return an `hv.Frame`, and
-  `hv.from_proto_bytes` / `hv.from_message` take `frames=` to decode Points.
+  `frame.new_point(domain, pod, coords)` for all three.
+- `hv.recover_point*` are now methods on the frame, e.g.
+  `frame.recover_point(domain, pod, raw)`; `Point.frame()` returns an `hv.Frame`,
+  and `hv.from_proto_bytes` / `hv.from_message` take `frames=` to decode Points.
 
 A Point's origin now belongs to its frame, not to its `(domain, pod)`, so
 **Points stored before this change decode to different vectors**. See the
@@ -53,7 +54,7 @@ frame.model()    # the axes' model
 The constructor checks **structure** only: at least one axis, and one model for
 the axes and the origin. It never computes an axis. Whether the axes are
 readable as coordinates (pairwise distinct, none the identity) is checked by
-`construct_point` and the recovery functions, which need it; `encode` does not.
+`new_point` and the recovery functions, which need it; `encode` does not.
 
 Frames compare by content (`==`) and serialize on their own, so one frame
 shared by many Points is stored once:
@@ -73,7 +74,7 @@ An axis offset $o$ is a phase $2\pi o / W$ on a ring of $W$ steps. Both readings
 take it on the **principal branch**: the signed value $s(o)$ in $[-W/2, W/2)$,
 so a phase in $[-\pi, \pi)$, symmetric about zero.
 
-| | `construct_point` | `encode` |
+| | `new_point` | `encode` |
 |---|---|---|
 | returns | `Point` | `PhasorBand` |
 | per segment | $O + \sum_k \mathrm{trunc}(s(o_k)\, c_k)$, truncated per axis | $\mathrm{round}(O + \sum_k s(o_k)\, x_k)$, rounded once |
@@ -94,13 +95,13 @@ $[-\pi, \pi)$, so the frequencies are symmetric about zero: flipping the sign of
 one input does not change how similarity falls off. The one jump in the reading
 sits at $W/2$, the fastest frequency, where it does the least harm.
 
-## `construct_point`: a Point on this frame
+## `new_point`: a Point on this frame
 
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-p = frame.construct_point(hv.Domain("grid"), hv.Pod("p"), [5, 9])     # integers
-q = frame.construct_point(hv.Domain("grid"), hv.Pod("q"), [1.75, 4.0])  # floats
+p = frame.new_point(hv.Domain("grid"), hv.Pod("p"), [5, 9])     # integers
+q = frame.new_point(hv.Domain("grid"), hv.Pod("q"), [1.75, 4.0])  # floats
 ```
 {{#endtab}}
 {{#endtabs}}
@@ -165,6 +166,6 @@ the answer there is near the truth anyway.
 
 ## See also
 
-- [Point 📍](../point.md): what `construct_point` returns, and how to recover it.
+- [Point 📍](../point.md): what `new_point` returns, and how to recover it.
 - [PhasorBand](../phasor_band.md): what `encode` returns, and `PhasorBand.random`.
-- [Operators](../operators.md): `power`, which `construct_point` applies per axis.
+- [Operators](../operators.md): `power`, which `new_point` applies per axis.
