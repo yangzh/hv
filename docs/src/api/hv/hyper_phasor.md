@@ -98,6 +98,7 @@ $\rho$.
 {{#tab name="Python"}}
 ```python
 ph.angle(seg)            # accumulated phase in radians, [-pi, pi)
+ph.phasor(seg)           # z_i itself, as a complex number
 ph.magnitude_at(seg)     # resultant length r_i, one segment
 
 ph.magnitude_squared()   # the whole vector: sum_i |z_i|**2

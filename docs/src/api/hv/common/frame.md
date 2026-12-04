@@ -6,11 +6,13 @@ an **origin**. It is the one object two different readings share:
 - **`new_point`** builds a [Point 📍](../point.md), the exact fractional-power
   encoding of an $n$-tuple, which can be recovered back to its coordinates.
 - **`encode`** reads a vector of real inputs the same way, as a frequency
-  encoding for real-valued features. **`decode`** estimates the inputs back.
+  encoding for real-valued features, and keeps every phase exact: it returns a
+  [HyperPhasor 🧭](../hyper_phasor.md). **`decode`** estimates the inputs back
+  from its quantized band.
 
-They are **one reading**: `frame.encode(x, domain, pod)` returns the very Point
-`frame.new_point(domain, pod, x)` does. What differs is how the coordinates are
-read back, exactly or approximately; the sections below say how.
+They are **one sum**: `frame.new_point(domain, pod, x)` is `frame.encode(x, domain, pod)`
+rounded once onto the ring. What differs is whether the phases are rounded, and how
+the inputs are read back, exactly or approximately; the sections below say how.
 
 <div class="callout callout-warning">
 <div class="callout-title">Breaking change</div>
@@ -54,7 +56,7 @@ frame.model()    # the axes' model
 The constructor checks **structure** only: at least one axis, and one model for
 the axes and the origin. It never computes an axis. Whether the axes are
 readable as coordinates (pairwise distinct, none the identity) is checked by
-`new_point` and the recovery functions, which need it; `encode` does not.
+`new_point`, `encode` and the recovery functions, which need it.
 
 Frames compare by content (`==`) and serialize on their own, so one frame
 shared by many Points is stored once:
@@ -81,16 +83,22 @@ $$
 $$
 
 where $a_{k,i}$ is axis $k$'s offset on segment $i$ and $b_i$ is the origin's, a phase
-added once and never scaled. The sum is **rounded once, at the very end**.
+added once and never scaled. The sum is **rounded once, at the very end**; `encode`
+keeps the same sum unrounded, as the unit phasor $\exp\big(\tfrac{2\pi i}{W}(\cdot)\big)$.
 At integer coordinates nothing rounds, and the Point is the origin bound with one
 `power` per axis; at fractional ones it is not, since each `power` would round on its own.
 
 | | `new_point` | `encode` |
 |---|---|---|
-| returns | `Point` | the same `Point` |
-| coordinates kept | yes, as exact `Exponent`s where a fraction fits | yes |
-| read back exactly | integers and $1/2^l$ grids, by `frame.recover_point*` | the same |
-| read back approximately | — | any real input, by `decode` |
+| returns | `Point` | `HyperPhasor`, mass 1 |
+| phases | rounded once onto the ring | exact, smooth in the input |
+| coordinates kept | yes, as exact `Exponent`s where a fraction fits | no |
+| read back exactly | integers and $1/2^l$ grids, by `frame.recover_point*` | — |
+| read back approximately | — | any real input, by `decode` of `.quantize()` |
+
+`encode(x).quantize()` has the same offsets as `new_point`'s core, except where a
+phase sits within float32 of a half step: `new_point` rounds the float64 sum, so a
+tie always rounds up, while the phasor's float32 decides the side.
 
 **Why signed.** A frequency multiplies a *real* input, and a multiplier is not
 periodic: read as $[0, W)$, an offset meant as $-67$ comes back as $W - 67$, a
@@ -120,14 +128,18 @@ See [Point 📍](../point.md) for the rest.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-band = frame.encode([0.31, -2.7], hv.Domain("feature"), hv.Pod("row7"))  # one real value per axis
+z = frame.encode([0.31, -2.7], hv.Domain("feature"), hv.Pod("row7"))  # one real value per axis
+z.phasor(0)      # segment 0 as a complex number, on the unit circle
+z.quantize()     # the band: each phase rounded once onto the ring
 ```
 {{#endtab}}
 {{#endtabs}}
 
-Each segment is the rounded sum above: the axes are frequencies, the inputs scale
-them, and the origin is a phase added once. The result is the Point at the input,
-carrying the given domain and pod; `point.core()` is the encoded band.
+Each segment is the sum above, unrounded: the axes are frequencies, the inputs scale
+them, and the origin is a phase added once. The result is a `HyperPhasor` of mass 1,
+one unit phasor per segment, carrying the given domain and pod. Nothing rounds, so it
+is smooth in the input: `regression.real_part(z)` reads it as the real feature
+vector $\sqrt{2/D}\cos\theta$, and `hv.hermitian_inner` compares two encodings exactly.
 
 **Whatever the axes carry sets the similarity.** Two encodings agree on segment
 $i$ when $\sum_k s(a_{k,i})(x_k - x'_k)$ is near a whole ring, so the
@@ -141,15 +153,15 @@ keeps the encoding off the identity at $x = 0$.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-band = frame.encode([0.3, -0.2])
+band = frame.encode([0.3, -0.2]).quantize()
 frame.decode(band)              # ≈ [0.3, -0.2], searching [-1, 1) per axis
 frame.decode(band, -3.0, 3.0)   # a wider window, for inputs that need it
 ```
 {{#endtab}}
 {{#endtabs}}
 
-`decode` is `encode`'s inverse, and it is an **estimate**, not an exact solve.
-`encode` rounds each segment once, so each phase is off by up to half a step.
+`decode` inverts the band, and it is an **estimate**, not an exact solve.
+The band rounds each segment once, so each phase is off by up to half a step.
 Least squares over all $M$ segments then averages that noise down to about
 $1/(W\sqrt{M})$, which is $W^{-1.5}$ since $M = W$:
 2e-4 at 8-bit, 2.6e-5 at 10-bit, 2.8e-6 at 12-bit.
@@ -171,6 +183,7 @@ the answer there is near the truth anyway.
 ## See also
 
 - [Point 📍](../point.md): what `new_point` returns, and how to recover it.
+- [HyperPhasor 🧭](../hyper_phasor.md): what `encode` returns.
 - [PhasorBand](../phasor_band.md): what a Point's `core()` is, and `PhasorBand.random`.
 - [Operators](../operators.md): `power`, which `new_point` applies per axis.
 - [`point.ipynb`](https://github.com/yangzh/hv/blob/main/notebook/point.ipynb): both readings end to end, with recovery, the decode window and precision by model.
