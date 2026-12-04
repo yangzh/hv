@@ -18,7 +18,7 @@ Furthermore, we focus on a special sparse binary arrangement, where each vector 
 
 Alternatively you can imagine each hypervector as a list of phasors, where the offset of ON bit (within the host segment) represents the discretized phase of a unit circle. For the above-mentioned 8bit models, each hypervector will have $256$ such phasors, each with $256$ discrete phases around the unit circle, read on the principal branch $[-\pi, \pi)$.
 
-`render_phasor_svg()` draws exactly this view: one clock per segment, its hand at the segment's phase, with $0$ on the positive $x$ axis and positive phases turning counterclockwise. The wedge the hand sweeps from the axis is shaded, coloured by which eighth of the circle the hand falls in.
+`hv.render_phasor_svg(v)` draws exactly this view: one clock per segment, its hand at the segment's phase, with $0$ on the positive $x$ axis and positive phases turning counterclockwise. The wedge the hand sweeps from the axis is shaded, coloured by which eighth of the circle the hand falls in.
 
 <figure>
   <img src="images/sparkle_phasors.png" width="480" alt="A random 8-bit hypervector as 256 phasor clocks, phases spread around the whole circle">

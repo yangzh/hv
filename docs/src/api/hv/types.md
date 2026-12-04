@@ -14,8 +14,8 @@ v.stable_hash()  # unique hash for this vector
 v.seed128()
 v.exponent()     # hv.Exponent, in lowest terms; .fractional() gives (num, den)
 v.hint()         # HINT_* constant — the type this vector serializes as
-v.render_svg()          # SVG: each segment's ON bit, on the binary grid
-v.render_phasor_svg()   # SVG: each segment as a phasor clock
+hv.render_svg(v)        # SVG: each segment's ON bit, on the binary grid
+hv.render_phasor_svg(v) # SVG: each segment as a phasor clock
 ```
 {{#endtab}}
 {{#endtabs}}
@@ -25,25 +25,27 @@ v.render_phasor_svg()   # SVG: each segment as a phasor clock
 Two renderers return an SVG document as a string, ready for `IPython.display.SVG` in a notebook
 or for writing to a `.svg` file:
 
-- **`render_svg()`** draws the binary view: each segment's ON bit at its offset, on a grid of
-  segment groups.
-- **`render_phasor_svg(palette=None)`** draws the phasor view: one clock per segment, its hand at
-  the segment's phase on the principal branch $[-\pi, \pi)$, from the positive $x$ axis
-  counterclockwise, with the wedge it sweeps shaded. Phases are drawn at $256$ levels whatever the
-  model. The `palette`'s colours split $[-\pi, \pi)$ into equal sectors, counted from $-\pi$, and a
-  wedge takes its hand's sector: two colours read the sign, more read the phase. The default is
-  Okabe & Ito's eight colours, distinct for colour-blind viewers too.
+- **`hv.SVGRenderer().render(v)`** draws the binary view: each segment's ON bit at its offset, on a grid of
+  segment groups. `hv.render_svg(v)` is the same.
+- **`hv.PhasorSVGRenderer(palette=None, legend=False).render(v)`** draws the phasor view: one clock
+  per segment, its hand at the segment's phase on the principal branch $[-\pi, \pi)$, from the
+  positive $x$ axis counterclockwise, with the wedge it sweeps shaded. Phases are drawn at $256$
+  levels whatever the model. The `palette`'s colours split $[-\pi, \pi)$ into equal sectors, counted
+  from $-\pi$, and a wedge takes its hand's sector: two colours read the sign, more read the phase.
+  The default is Okabe & Ito's eight colours, distinct for colour-blind viewers too. With `legend`,
+  each colour's phase range is listed below the clocks, two per line.
+  `hv.render_phasor_svg(v)` is the default, `hv.PhasorSVGRenderer().render(v)`.
 
 The same random 8-bit `Sparkle` in both views:
 
 <figure>
   <img src="images/sparkle_binary.png" width="320" alt="A random 8-bit Sparkle drawn by render_svg: one red dot per segment, at its ON bit's offset">
-  <figcaption><strong>Fig. 1</strong>: <code>render_svg()</code>, one dot per segment at its ON bit's offset</figcaption>
+  <figcaption><strong>Fig. 1</strong>: <code>hv.render_svg(v)</code>, one dot per segment at its ON bit's offset</figcaption>
 </figure>
 
 <figure>
   <img src="../../concepts/images/sparkle_phasors.png" width="320" alt="The same Sparkle drawn by render_phasor_svg: one clock per segment, at its phase">
-  <figcaption><strong>Fig. 2</strong>: <code>render_phasor_svg()</code>, one clock per segment at its phase</figcaption>
+  <figcaption><strong>Fig. 2</strong>: <code>hv.render_phasor_svg(v)</code>, one clock per segment at its phase</figcaption>
 </figure>
 
 {{#tabs global="lang"}}
@@ -51,8 +53,9 @@ The same random 8-bit `Sparkle` in both views:
 ```python
 from IPython.display import SVG
 
-SVG(v.render_phasor_svg())                        # the default palette
-SVG(v.render_phasor_svg(["#0072B2", "#D55E00"]))  # just the sign: [-pi, 0) blue, [0, pi) vermillion
+SVG(hv.render_phasor_svg(v))                       # the default palette, no legend
+SVG(hv.PhasorSVGRenderer(legend=True).render(v))     # the default palette, with its phase ranges
+SVG(hv.PhasorSVGRenderer(["#0072B2", "#D55E00"]).render(v))  # just the sign: [-pi, 0) blue, [0, pi) vermillion
 ```
 {{#endtab}}
 {{#endtabs}}
