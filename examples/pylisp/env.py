@@ -24,7 +24,7 @@ _RNG_SEED_HIGH: int = 0x4C495350
 class LispEnv:
     """VSA-based LISP environment: storage, reserved symbols, and lexicon.
 
-    Pure-Python parallel of the Rust ``kongming_rs.lisp.LispEnv``. Every
+    Pure-Python parallel of the Rust ``kongming.lisp.LispEnv``. Every
     data structure is a hypervector; every operation is VSA algebra.
     """
 

@@ -3,6 +3,101 @@
 All notable changes to `kongming-rs-hv` are documented here.
 Only the latest 10 releases are shown.
 
+## v13.0.0 (2026-12-03)
+
+### Breaking changes
+
+- **A non-integer power reads each offset on the principal branch, as a signed
+  phase in `[-π, π)`.** Every offset used to be scaled at face value in
+  `[0, 2π)`, so the phases a power scaled all sat on one side of zero. Now
+  `x.power(e)` scales `s(o)`, the offset read in `[-W/2, W/2)`, and truncates
+  toward zero. The frequencies are symmetric about zero, so a frame's kernel no
+  longer depends on the sign convention of any one input; the one jump in the
+  reading sits at `W/2`, the fastest frequency.
+
+- **`hv.Frame` holds a Point's axes and its origin, and every Point is built
+  through one.** `Frame(axes, origin=None)` is the coordinate system:
+  `frame.new_point(domain, pod, coords)` takes ints or floats and replaces
+  `hv.Point(...)`, `Point.fractional(...)` and `Point.from_frame_coords_float(...)`;
+  a grid point on step `1/2**l` is the float `a / 2**l`. The free functions
+  `hv.recover_point*` are now methods on the frame:
+  `frame.recover_point(raw, domain=None, pod=None)`,
+  `frame.recover_point_noisy(raw, max_bad, ...)` and
+  `frame.recover_point_grid(raw, level, ...)`, which replaces
+  `recover_point_fractional`. `domain` and `pod` only label the recovered Point,
+  so they come last and default to the empty `hv.d0()` / `hv.p0()`.
+  `Point.frame()` returns the frame.
+
+  A Point is now measured from its frame's ORIGIN rather than from a Sparkle of its
+  own (domain, pod), which no longer enters the content. PERSISTED-DATA BREAK: a
+  Point stored by v12 loads against an identity origin and reads as a different
+  vector.
+
+- **A Point rounds once, at the very end, and `frame.encode` returns that Point.**
+  Segment `i` of the Point at `x` is `round(origin_i + sum_k s(axis_k,i) * x_k) mod W`:
+  the whole sum, rounded once, where each axis's power used to truncate on its own.
+  `frame.encode(x, domain=None, pod=None)` is now the same reading and returns the
+  Point (`point.core()` is the band it used to return); `domain` and `pod` come
+  after the input and default to the empty `hv.d0()` / `hv.p0()`, as for
+  `recover_point*`. `frame.decode` takes any hypervector. Integer Points are
+  unchanged. A fractional Point is no longer the bind of per-axis powers, and
+  `frame.recover_point_grid` recovers it more reliably: the error it undoes is half
+  a step, not one step per axis. PERSISTED-DATA BREAK: a Point stored with
+  fractional coordinates reads as a different vector.
+
+- **A serialized Point carries its frame's fingerprint, not the frame.**
+  `point.proto_bytes()` writes the coordinates and `frame.stable_hash()`; decode
+  with `hv.from_proto_bytes(data, frames=[frame])` (or `hv.from_message(msg,
+  frames=...)`), which finds the frame by fingerprint and refuses a Point whose
+  frame is missing. Points nested in composites decode the same way.
+  `keep_frame`, `Point.is_ready()`, `attach_frame()` and `detach_frame()` are gone:
+  a Point always holds its frame.
+
+- **`Point.origin()` is gone;** the origin belongs to the frame, so read it as
+  `point.frame().origin()`.
+
+- **`Point.from_proto_bytes(data, frame)` is gone;** decode a Point like any other
+  hypervector, with `hv.from_proto_bytes(data, frames=[frame])`.
+
+- **`hv.jaccard_index` is renamed `hv.jaccard_similarity`,** matching the Go and
+  Rust names. There is no alias.
+
+- **`hv.alignment(x, y)` is gone.**
+
+- **`HyperPhasor.merge()` is gone.**
+
+- **`HyperPhasor.from_quantized(domain, pod, q)` takes the accumulator's
+  (domain, pod)** rather than copying the vector's.
+
+- **`HyperPhasor.angle(seg)` returns `[-π, π)`,** the principal branch, rather
+  than `[0, 2π)`.
+
+### New features
+
+- **`render_phasor_svg(palette=None)` draws a hypervector as phasor clocks,** one
+  per segment: the hand is the segment's phase on `[-π, π)`, from the positive x
+  axis counterclockwise, and the wedge it sweeps is shaded. The palette's colours
+  split `[-π, π)` evenly; the default is Okabe & Ito's eight. `render_svg` is unchanged.
+
+- **Spatial Semantic Pointers as frames: `hv.random_ssp` and `hv.hexagonal_ssp`.**
+  Each returns an `hv.Frame` whose `encode` is an SSP, from Furlong et al., Nature
+  Communications 17:10055 (2026). `random_ssp(model, so, rank)` draws every phase
+  uniformly, for a product-of-sincs kernel;
+  `hexagonal_ssp(model, so, rank, scale_min=None, scale_max=None)` stacks a regular
+  simplex over scales and rotations, for a grid-cell kernel with one central peak.
+  Both carry a random bias as the origin: it leaves the kernel alone, and lets a
+  readout of real parts fit odd functions.
+
+- **`hv.Frame.stable_hash()` fingerprints a frame** by content, the value a
+  serialized Point carries.
+
+- **`hv.Frame.decode(band, lo=-1.0, hi=1.0)` inverts `encode`,** returning one
+  estimate per axis to about `1/(W*sqrt(M))` (2.6e-5 at 10-bit). The window
+  `[lo, hi)` is where the search looks; pass the range the inputs actually span.
+  A miss raises rather than returning a wrong answer.
+
+- **`hv.PhasorBand.random(domain, pod, so)` draws a random band,** the usual origin for a frame.
+
 ## v12.0.0 (2026-11-24)
 
 ### Breaking changes
@@ -873,47 +968,3 @@ Only the latest 10 releases are shown.
   also removes its inline renderings. The visualization now lives in the
   [documentation](https://yangzh.github.io/hv/concepts/hypervectors.html).
 
-## v5.3.0 (2026-09-24)
-
-### Breaking changes
-
-- **Stored substrates from v5.2.0 and earlier must be regenerated, and the
-  break is SILENT.** The `exponent` field (number 5) changed from a `sint32`
-  to an `Exponent` message, which changes its wire type. Old payloads still
-  parse — the field is skipped as unknown and the exponent reads back as 1
-  rather than its stored value. There is no format-version gate to catch
-  this, so a stale substrate degrades quietly instead of failing. Regenerate
-  rather than upgrade in place.
-- **`exponent()` returns `(numerator, denominator)`**, not an integer:
-  `s.power(3).exponent()` is now `(3, 1)`, and a base vector reports `(1, 1)`.
-- **Pretty-printing marks the exponent with 💪**, previously `^`, matching the
-  reference engine: `✨:🔗pos,🌱step,💪1/2`. The separator changed with it —
-  emitted only after a domain, and never for `Parcel`.
-- **`Learner.unique_estimated()` is removed**, along with the learner's
-  diversity margin.
-
-### New features
-
-- **Fractional powers** — `power(numerator, denominator=1, denominator_ls=0)`.
-  `power(1, 2)` is the square root of the permutation; `denominator_ls` spells
-  the denominator as `2 ** ls` and takes an integer scaling path instead of
-  float arithmetic. Exponents are kept in lowest terms with the sign on the
-  numerator, so `power(6, 2)` *is* the integer `power(3)`.
-  Fractional scaling truncates toward zero, so it is lossy once a vector is
-  materialized; on a lazy vector the exponents compose first and
-  `power(1, 2).power(2, 1)` is exact.
-
-### Performance
-
-- `overlap` short-circuits on matching stable hashes, and proves identity
-  lazily before any fill.
-- `Dart.bind` cancels provable tails; `Knot.bind` no longer scans its parts.
-- `equal` is recipe-first, and `bind` stays lazy across composites.
-- Access-circle expansion is a two-scan over the tallied members.
-
-### Fixes
-
-- `AssociativeIndex` is `Send + Sync`, unblocking downstream Rust consumers.
-- Set-member reads ignore hits at the NNS noise floor.
-- Bundled notebooks regenerated; their outputs had been stale for several
-  releases.

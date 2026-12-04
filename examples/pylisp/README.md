@@ -12,7 +12,7 @@ which was originally developed by Peter Norvig [here](https://norvig.com/lispy.h
 
 The LISP interpreter ships in two forms, both feature-identical:
 
-| | Pure Python (`pylisp`) | Rust (`kongming_rs.lisp`) |
+| | Pure Python (`pylisp`) | Rust (`kongming.lisp`) |
 |-|------------------------|--------------------------|
 | **Source** | Included in `kongming-rs-hv`, also open-sourced here  | Compiled into `kongming-rs-hv` |
 | **Readable** | Yes — ~500 lines of annotated Python | No — compiled Rust binary |
