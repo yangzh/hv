@@ -5,12 +5,12 @@ an **origin**. It is the one object two different readings share:
 
 - **`new_point`** builds a [Point 📍](../point.md), the exact fractional-power
   encoding of an $n$-tuple, which can be recovered back to its coordinates.
-- **`encode`** reads a vector of real inputs as one quantized phase per
-  segment: a frequency encoding, for real-valued features. **`decode`**
-  estimates the inputs back from such a band.
+- **`encode`** reads a vector of real inputs the same way, as a frequency
+  encoding for real-valued features. **`decode`** estimates the inputs back.
 
-Both read the same axes and add the same origin, but they are **not
-compatible**. The two sections below say exactly how they differ.
+They are **one reading**: `frame.encode(domain, pod, x)` returns the very Point
+`frame.new_point(domain, pod, x)` does. What differs is how the coordinates are
+read back, exactly or approximately; the sections below say how.
 
 <div class="callout callout-warning">
 <div class="callout-title">Breaking change</div>
@@ -74,19 +74,23 @@ An axis offset $o$ is a phase $2\pi o / W$ on a ring of $W$ steps. Both readings
 take it on the **principal branch**: the signed value $s(o)$ in $[-W/2, W/2)$,
 so a phase in $[-\pi, \pi)$, symmetric about zero.
 
+Segment $i$ of the Point at $\mathbf{x}$ holds
+
+$$
+\mathrm{round}\Big(b_i + \sum_{k} s(a_{k,i})\, x_k\Big) \bmod W,
+$$
+
+where $a_{k,i}$ is axis $k$'s offset on segment $i$ and $b_i$ is the origin's, a phase
+added once and never scaled. The sum is **rounded once, at the very end**.
+At integer coordinates nothing rounds, and the Point is the origin bound with one
+`power` per axis; at fractional ones it is not, since each `power` would round on its own.
+
 | | `new_point` | `encode` |
 |---|---|---|
-| returns | `Point` | `PhasorBand` |
-| per segment | $O + \sum_k \mathrm{trunc}(s(o_k)\, c_k)$, truncated per axis | $\mathrm{round}(O + \sum_k s(o_k)\, x_k)$, rounded once |
-| coordinates kept | yes, as exact `Exponent`s | no |
-| recoverable | yes, by an exact solve | approximately, by `decode` |
-
-$O$ is the origin's offset; it is a phase in both, added once and never scaled.
-
-**They are the same reading, rounded differently.** At integer inputs
-`encode(x)` is exactly the Point at `x`. At fractional inputs the two agree to
-within about one ring step per axis: the Point truncates each axis's power,
-while `encode` rounds the whole sum once.
+| returns | `Point` | the same `Point` |
+| coordinates kept | yes, as exact `Exponent`s where a fraction fits | yes |
+| read back exactly | integers and $1/2^l$ grids, by `frame.recover_point*` | the same |
+| read back approximately | — | any real input, by `decode` |
 
 **Why signed.** A frequency multiplies a *real* input, and a multiplier is not
 periodic: read as $[0, W)$, an offset meant as $-67$ comes back as $W - 67$, a
@@ -121,12 +125,12 @@ band = frame.encode(hv.Domain("feature"), hv.Pod("row7"), [0.31, -2.7])  # one r
 {{#endtab}}
 {{#endtabs}}
 
-Each segment is $\mathrm{round}(O + \sum_k s(o_k)\, x_k)$: the axes are
-frequencies, the inputs scale them, and the origin is a phase added once. The
-result is a `PhasorBand` carrying the given domain and pod; no coordinates are kept.
+Each segment is the rounded sum above: the axes are frequencies, the inputs scale
+them, and the origin is a phase added once. The result is the Point at the input,
+carrying the given domain and pod; `point.core()` is the encoded band.
 
 **Whatever the axes carry sets the similarity.** Two encodings agree on segment
-$i$ when $\sum_k s(o_{k,i})(x_k - x'_k)$ is near a whole ring, so the
+$i$ when $\sum_k s(a_{k,i})(x_k - x'_k)$ is near a whole ring, so the
 distribution of the axes' frequencies decides how similarity falls off with
 $x - x'$. Sparkle axes have uniform phases, so the frequencies are uniform on
 $[-\pi, \pi)$. A random origin, such as `hv.PhasorBand.random(hv.d0(), hv.p0(), so)`,
@@ -167,5 +171,5 @@ the answer there is near the truth anyway.
 ## See also
 
 - [Point 📍](../point.md): what `new_point` returns, and how to recover it.
-- [PhasorBand](../phasor_band.md): what `encode` returns, and `PhasorBand.random`.
+- [PhasorBand](../phasor_band.md): what a Point's `core()` is, and `PhasorBand.random`.
 - [Operators](../operators.md): `power`, which `new_point` applies per axis.

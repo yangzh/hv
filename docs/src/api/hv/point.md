@@ -32,11 +32,10 @@ because **bind is not exactly additive on these codes** due to roundoff errors:
 
 $$K^x \otimes K^y \neq K^{x+y}$$
 
-The two disagree on about half the segments, because
-$\mathrm{trunc}(u) + \mathrm{trunc}(v)$ can lose 1 against
-$\mathrm{trunc}(u + v)$. So coordinate
-arithmetic has to happen on the rationals and truncate **once**, at
-materialization. A Point keeps one coordinate per axis and can do that.
+The two disagree on about half the segments, because each power rounds on
+its own, and two roundings can lose a step against one. So coordinate
+arithmetic has to happen on the rationals and round **once**, over the whole
+sum, at materialization. A Point keeps one coordinate per axis and can do that.
 
 ## Constructing
 
@@ -135,11 +134,11 @@ point, bad = frame.recover_point_noisy(raw, 8, pd, pp)
 | `recover_point_grid` | lattice reduction (LLL + Babai), then polish | no | 10-bit: through 16; 8-bit: through 8 |
 | `recover_point_noisy` | consensus over random segment subsets (RANSAC) | yes, up to `max_bad` | tolerance falls with rank — see below |
 
-**The fractional grid has a floor.** A power *truncates*, and reads each axis
+**The fractional grid has a floor.** A Point *rounds*, and reads each axis
 offset signed, so $|s| \le W/2$: a coordinate delta below $2^{\text{level}+1} / W$
-moves no segment at all. Inside that plateau the position is genuinely
-indistinguishable from the origin — the information is not in the vector, so no
-solver recovers it. At level 12 and $W = 1024$ that is a numerator delta under 8.
+moves each phase by less than one ring step, so few segments change. Inside that
+plateau the position is barely distinguishable from its neighbours, and no solver
+can recover more than the vector holds. At level 12 and $W = 1024$ that is a numerator delta under 8.
 
 **Noise tolerance costs rank.** A random subset of $n$ segments is usable only
 when its pivot rows are all clean, which has probability $(1-f)^n$ — so the
@@ -198,7 +197,7 @@ Inherited from fractional-power encoding, and easy to trip:
    right.
 2. **Bind is not additive** on fractional powers — the reason the coordinates
    are kept at all. Do arithmetic on `coords()`, build a new Point, and let it
-   truncate once.
+   round once.
 3. **The frame is part of the position.** Use one frame, origin included, for
    every Point you intend to compare or recover. A different origin is a
    different vector, so two Points at identical coordinates on frames with
