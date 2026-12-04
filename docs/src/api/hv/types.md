@@ -22,7 +22,7 @@ hv.render_phasor_svg(v) # SVG: each segment as a phasor clock
 
 ## Visualizing a vector
 
-Two renderers return an SVG document as a string, ready for `IPython.display.SVG` in a notebook
+Three renderers return an SVG document as a string, ready for `IPython.display.SVG` in a notebook
 or for writing to a `.svg` file:
 
 - **`hv.SVGRenderer().render(v)`** draws the binary view: each segment's ON bit at its offset, on a grid of
@@ -35,6 +35,11 @@ or for writing to a `.svg` file:
   The default is Okabe & Ito's eight colours, distinct for colour-blind viewers too. With `legend`,
   each colour's phase range is listed below the clocks, two per line.
   `hv.render_phasor_svg(v)` is the default, `hv.PhasorSVGRenderer().render(v)`.
+- **`hv.SVGOverlapRenderer(palette=None).render(a, b, ...)`** overlays several vectors on the binary
+  grid, each in its own colour, and marks every segment where two or more share an offset. The
+  `palette` colours those marks by depth: `palette[0]` for 2-way, `palette[1]` for 3-way, and the
+  last colour for anything deeper; the default is a grey scale from light to black.
+  `hv.render_svg_overlap(a, b, ...)` is the same with the default palette.
 
 The same random 8-bit `Sparkle` in both views:
 
