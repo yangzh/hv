@@ -8,7 +8,7 @@ an **origin**. It is the one object two different readings share:
 - **`encode`** reads a vector of real inputs the same way, as a frequency
   encoding for real-valued features. **`decode`** estimates the inputs back.
 
-They are **one reading**: `frame.encode(domain, pod, x)` returns the very Point
+They are **one reading**: `frame.encode(x, domain, pod)` returns the very Point
 `frame.new_point(domain, pod, x)` does. What differs is how the coordinates are
 read back, exactly or approximately; the sections below say how.
 
@@ -120,7 +120,7 @@ See [Point 📍](../point.md) for the rest.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-band = frame.encode(hv.Domain("feature"), hv.Pod("row7"), [0.31, -2.7])  # one real value per axis
+band = frame.encode([0.31, -2.7], hv.Domain("feature"), hv.Pod("row7"))  # one real value per axis
 ```
 {{#endtab}}
 {{#endtabs}}
@@ -141,7 +141,7 @@ keeps the encoding off the identity at $x = 0$.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-band = frame.encode(hv.d0(), hv.p0(), [0.3, -0.2])
+band = frame.encode([0.3, -0.2])
 frame.decode(band)              # ≈ [0.3, -0.2], searching [-1, 1) per axis
 frame.decode(band, -3.0, 3.0)   # a wider window, for inputs that need it
 ```
