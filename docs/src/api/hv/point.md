@@ -207,6 +207,7 @@ Inherited from fractional-power encoding, and easy to trip:
 ## See also
 
 - [Frame 🖼️](common/frame.md) — the axes and origin, and the other reading, `encode`.
+- [`point.ipynb`](https://github.com/yangzh/hv/blob/main/notebook/point.ipynb) — a notebook walking through construction, exact recovery, corruption and storage.
 - [Utilities](common/utilities.md#similarity) — `lee_distance`, the graded read.
 - [Operators](operators.md) — `power`, and what fractional exponents mean.
 - [HyperPhasor 🧭](hyper_phasor.md) — the accumulator, and the other place offsets

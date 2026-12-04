@@ -173,3 +173,4 @@ the answer there is near the truth anyway.
 - [Point 📍](../point.md): what `new_point` returns, and how to recover it.
 - [PhasorBand](../phasor_band.md): what a Point's `core()` is, and `PhasorBand.random`.
 - [Operators](../operators.md): `power`, which `new_point` applies per axis.
+- [`point.ipynb`](https://github.com/yangzh/hv/blob/main/notebook/point.ipynb): both readings end to end, with recovery, the decode window and precision by model.
