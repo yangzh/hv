@@ -14,9 +14,50 @@ v.stable_hash()  # unique hash for this vector
 v.seed128()
 v.exponent()     # hv.Exponent, in lowest terms; .fractional() gives (num, den)
 v.hint()         # HINT_* constant — the type this vector serializes as
+v.render_svg()          # SVG: each segment's ON bit, on the binary grid
+v.render_phasor_svg()   # SVG: each segment as a phasor clock
 ```
 {{#endtab}}
 {{#endtabs}}
+
+## Visualizing a vector
+
+Two renderers return an SVG document as a string, ready for `IPython.display.SVG` in a notebook
+or for writing to a `.svg` file:
+
+- **`render_svg()`** draws the binary view: each segment's ON bit at its offset, on a grid of
+  segment groups.
+- **`render_phasor_svg(palette=None)`** draws the phasor view: one clock per segment, its hand at
+  the segment's phase on the principal branch $[-\pi, \pi)$, from the positive $x$ axis
+  counterclockwise, with the wedge it sweeps shaded. Phases are drawn at $256$ levels whatever the
+  model. The `palette`'s colours split $[-\pi, \pi)$ into equal sectors, counted from $-\pi$, and a
+  wedge takes its hand's sector: two colours read the sign, more read the phase. The default is
+  Okabe & Ito's eight colours, distinct for colour-blind viewers too.
+
+The same random 8-bit `Sparkle` in both views:
+
+<figure>
+  <img src="images/sparkle_binary.png" width="320" alt="A random 8-bit Sparkle drawn by render_svg: one red dot per segment, at its ON bit's offset">
+  <figcaption><strong>Fig. 1</strong>: <code>render_svg()</code>, one dot per segment at its ON bit's offset</figcaption>
+</figure>
+
+<figure>
+  <img src="../../concepts/images/sparkle_phasors.png" width="320" alt="The same Sparkle drawn by render_phasor_svg: one clock per segment, at its phase">
+  <figcaption><strong>Fig. 2</strong>: <code>render_phasor_svg()</code>, one clock per segment at its phase</figcaption>
+</figure>
+
+{{#tabs global="lang"}}
+{{#tab name="Python"}}
+```python
+from IPython.display import SVG
+
+SVG(v.render_phasor_svg())                        # the default palette
+SVG(v.render_phasor_svg(["#0072B2", "#D55E00"]))  # just the sign: [-pi, 0) blue, [0, pi) vermillion
+```
+{{#endtab}}
+{{#endtabs}}
+
+See [Hypervectors](../../concepts/hypervectors.md) for the phasor view itself.
 
 ## `hint()`: the type on the wire
 

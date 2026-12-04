@@ -16,7 +16,14 @@ Motivated readers should perform their own background research on this topic and
 
 Furthermore, we focus on a special sparse binary arrangement, where each vector is divided into equal-sized *segments*, and exactly one bit is ON per segment. For example, each of the 8bit-model hypervectors will have total dimension of $2^{16}=65536$, divided into $256$ segments, where each segment of $256$ dimension will have one (and only one) ON bit.
 
-Alternatively you can imagine each hypervector as a list of phasors, where the offset of ON bit (within the host segment) represents the discretized phase of a unit circle. For the above-mentioned 8bit models, each hypervector will have $256$ such phasors, each with $256$ discrete phases around the unit circle, ranging over $[0, 2\pi)$.
+Alternatively you can imagine each hypervector as a list of phasors, where the offset of ON bit (within the host segment) represents the discretized phase of a unit circle. For the above-mentioned 8bit models, each hypervector will have $256$ such phasors, each with $256$ discrete phases around the unit circle, read on the principal branch $[-\pi, \pi)$.
+
+`render_phasor_svg()` draws exactly this view: one clock per segment, its hand at the segment's phase, with $0$ on the positive $x$ axis and positive phases turning counterclockwise. The wedge the hand sweeps from the axis is shaded, coloured by which eighth of the circle the hand falls in.
+
+<figure>
+  <img src="images/sparkle_phasors.png" width="480" alt="A random 8-bit hypervector as 256 phasor clocks, phases spread around the whole circle">
+  <figcaption><strong>Fig. 1</strong>: a random 8-bit hypervector as phasors, one clock per segment</figcaption>
+</figure>
 
 In general, this unique constraint enables:
 - **Compact storage**: only the offsets of ON bit are needed, which is exactly the minimal entropy for the representation;
@@ -46,7 +53,7 @@ To visualize this, we have two random 8-bit hypervectors drawn over the same gri
 
 <figure>
   <img src="images/sparkle_overlap.png" alt="Two random 8-bit hypervectors overlaid; they share exactly one segment">
-  <figcaption><strong>Fig. 1</strong>: two random 8-bit hypervectors over one grid, agreeing on exactly one segment</figcaption>
+  <figcaption><strong>Fig. 2</strong>: two random 8-bit hypervectors over one grid, agreeing on exactly one segment</figcaption>
 </figure>
 
 This is what near-orthogonality looks like: two vectors drawn independently from
