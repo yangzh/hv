@@ -151,51 +151,6 @@ $x - x'$. Sparkle axes have uniform phases, so the frequencies are uniform on
 $[-\pi, \pi)$. A random origin, such as `hv.PhasorBand.random(hv.d0(), hv.p0(), so)`,
 keeps the encoding off the identity at $x = 0$.
 
-## Fitting a function: `regression.Regressor`
-
-{{#tabs global="lang"}}
-{{#tab name="Python"}}
-```python
-from kongming import regression
-
-so = hv.SparseOperation(hv.MODEL_10BIT, 7, 21)
-frame = hv.Frame(axes, hv.PhasorBand.random(hv.d0(), hv.p0(), so))  # a random origin is required
-
-r = regression.Regressor()            # lam left at 0: the penalty is chosen for you
-r.train(frame, inputs, targets)       # raw rows; standardized inside
-r.predict([0.3, -0.2])
-
-sel = r.selection
-sel.lam, sel.kappa, sel.effective_degrees   # what was chosen
-sel.at_low_edge, sel.at_high_edge           # whether to trust it
-```
-{{#endtab}}
-{{#endtabs}}
-
-`Regressor` standardizes the inputs, encodes each row with `random_fourier_features`,
-and fits a linear readout: one weight per segment. The readout is ridge regression,
-which minimizes the misfit plus a penalty `lam` on large weights. Too small a
-penalty and the weights chase noise; too large and they miss real structure.
-
-**Leave `lam` at 0 and `train` chooses it**, by generalized cross-validation (GCV):
-a closed-form estimate of how well each candidate predicts samples it was not fitted
-on, computed from the training samples alone. No validation split is held back.
-Pass a positive `lam` to fix it instead.
-
-The candidates are a grid of **kappa**, the penalty in units that do not depend on
-the sample count, so one grid suits any dataset (`regression.default_kappa_grid()`, one
-per decade from 1e-6 to 10, or your own with `kappa_grid=`).
-`sel.effective_degrees` is how many parameters the fit really uses, typically a few
-dozen out of the frame's 1024 segments: the penalty, not the frame's width, sets the
-model's complexity.
-
-**Read the edge flags before trusting the choice.** A choice at either end of the
-grid means GCV wanted something the grid cannot give, and the usual cause is a
-frame whose lengthscale does not suit the data, which no penalty fixes:
-`at_low_edge` means the fit is close to interpolating (more samples help), and
-`at_high_edge` means it can barely use the features at all. Noise-free targets also
-land on the low edge, harmlessly: with no noise to smooth away, less penalty is better.
-
 ## `decode`: the inputs back from a band
 
 {{#tabs global="lang"}}

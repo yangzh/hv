@@ -45,10 +45,9 @@ hv.MODEL_16BIT      # 5
 
 ## Editor Support and Type Checking
 
-The package ships type stubs (`.pyi`) for `hv`, `memory`, `regression` and
-`proto_label`, so an editor knows every class, method and argument without
-running your code. You get completion, signature help, and the docstrings on
-hover.
+The package ships type stubs (`.pyi`) for `hv`, `memory` and `proto_label`, so an
+editor knows every class, method and argument without running your code. You get
+completion, signature help, and the docstrings on hover.
 
 A type checker goes further and flags a mismatch while you type: a float where a
 domain belongs, swapped arguments, a misspelled method.
