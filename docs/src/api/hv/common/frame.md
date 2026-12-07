@@ -10,8 +10,8 @@ an **origin**. It is the one object two different readings share:
   [HyperPhasor 🧭](../hyper_phasor.md). **`decode`** estimates the inputs back
   from its quantized band.
 
-They are **one sum**: `frame.new_point(domain, pod, x)` is `frame.encode(x, domain, pod)`
-rounded once onto the ring. What differs is whether the phases are rounded, and how
+They are **one sum**: `frame.new_point(domain, pod, x)` is `frame.encode(x).quantize(domain, pod)`,
+the sum rounded once onto the ring. What differs is whether the phases are rounded, and how
 the inputs are read back, exactly or approximately; the sections below say how.
 
 <div class="callout callout-warning">
@@ -128,18 +128,21 @@ See [Point 📍](../point.md) for the rest.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-z = frame.encode([0.31, -2.7], hv.Domain("feature"), hv.Pod("row7"))  # one real value per axis
+z = frame.encode([0.31, -2.7])  # one real value per axis
 z.phasor(0)      # segment 0 as a complex number, on the unit circle
-z.quantize()     # the band: each phase rounded once onto the ring
+z.quantize(hv.Domain("feature"), hv.Pod("row7"))  # the band: each phase rounded once onto the ring
+
+phi = frame.random_fourier_features([0.31, -2.7])  # sqrt(2/D) cos(theta), D floats
 ```
 {{#endtab}}
 {{#endtabs}}
 
 Each segment is the sum above, unrounded: the axes are frequencies, the inputs scale
 them, and the origin is a phase added once. The result is a `HyperPhasor` of mass 1,
-one unit phasor per segment, carrying the given domain and pod. Nothing rounds, so it
-is smooth in the input: `regression.real_part(z)` reads it as the real feature
-vector $\sqrt{2/D}\cos\theta$, and `hv.hermitian_inner` compares two encodings exactly.
+one unit phasor per segment. It has no identity; `quantize(domain, pod)` names the band.
+Nothing rounds, so it is smooth in the input: `frame.random_fourier_features(x)` returns it
+as the real feature vector $\sqrt{2/D}\cos\theta$ (Random Fourier Features), and
+`hv.hermitian_inner` compares two encodings exactly.
 
 **Whatever the axes carry sets the similarity.** Two encodings agree on segment
 $i$ when $\sum_k s(a_{k,i})(x_k - x'_k)$ is near a whole ring, so the

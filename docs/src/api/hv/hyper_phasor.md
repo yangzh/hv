@@ -24,7 +24,8 @@ hypervector:
 
 `HyperPhasor.quantize()` crosses from the accumulator to a
 [PhasorBand 🎞️](phasor_band.md), one way — the name says the cost: it
-rounds each phase to the ring and drops the magnitudes.
+rounds each phase to the ring and drops the magnitudes. An accumulator has no
+identity of its own, so `quantize(domain, pod)` names the band; both default to empty.
 
 ## What it estimates
 
@@ -44,7 +45,7 @@ buys ranking resolution rather than fidelity.
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-ph = hv.HyperPhasor(model, hv.d0(), hv.p0())
+ph = hv.HyperPhasor(model)
 
 ph.bundle(a, 1.0)       # one whole observation
 
@@ -252,7 +253,7 @@ that key was bound to, without ever enumerating the bundle:
 {{#tabs global="lang"}}
 {{#tab name="Python"}}
 ```python
-ph = hv.HyperPhasor(model, hv.d0(), hv.p0())
+ph = hv.HyperPhasor(model)
 ph.bundle(hv.bind(role, filler), 1.0)
 
 ph.release(role)
@@ -305,7 +306,7 @@ z = hv.hyper_phasor_to_np(ph)                       # (M,) complex64
 # reject complex dtypes. hyper_phasor_from_np takes this shape back.
 r = hv.hyper_phasor_to_np(ph, real=True)            # (M, 2) float32
 # The array carries no mass, so pass it: without it coherence() reads 0.
-ph2 = hv.hyper_phasor_from_np(model, hv.d0(), hv.p0(), z, ph.mass())
+ph2 = hv.hyper_phasor_from_np(model, z, ph.mass())
 
 # Or let numpy coerce it: an accumulator IS an array where numpy looks.
 same = numpy.asarray(ph)                            # (M,) complex64, == z
