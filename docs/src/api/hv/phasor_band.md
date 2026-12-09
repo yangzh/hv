@@ -75,9 +75,10 @@ vs = hv.codes_from_np(model, domain, pod, codes)
 {{#endtabs}}
 
 The dtype is `uint8` at 8-bit and `<u2` for every wider model — one element per
-segment, since every model's offset fits 16 bits. The export is zero-copy,
-reading over immutable `bytes`; an offset wider than the segment is masked into
-it on the way back, as every write path does.
+segment, since every model's offset fits 16 bits. For a `PhasorBand`,
+`code_to_np` is zero-copy: a read-only view of the vector's own storage, which
+the array keeps alive. An offset wider than the segment is masked into it on the
+way back, as every write path does.
 
 The byte order is **fixed little-endian**, not the host's, so the same vector
 exports to the same bytes everywhere.
@@ -127,15 +128,15 @@ numbers a network consumes, and those want the lift.
 </div>
 
 <div class="callout callout-warning">
-<div class="callout-title">The buffer is a snapshot, not a view</div>
+<div class="callout-title">Other types export a snapshot, not a view</div>
 
-The export copies, so the array freezes the content at the moment of the call.
-For an immutable vector that never matters. For a **`Learner`** it does:
-bundling after an export does not reach the array you already hold, and nothing
-warns you — re-export after every change you need reflected.
+Any other type is exported through `core()`, which copies, so the array freezes
+the content at the moment of the call. For an immutable vector that never
+matters. For a **`Learner`** it does: bundling after an export does not reach
+the array you already hold, and nothing warns you — re-export after every
+change you need reflected.
 
-A view is not offered: a `Learner`'s buffer mutates and can move underneath an
-alias, and an identity vector holds no buffer at all.
+`codes_to_np` copies too, since a batch is one new array.
 
 </div>
 
