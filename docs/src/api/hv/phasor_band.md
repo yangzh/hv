@@ -75,9 +75,10 @@ vs = hv.codes_from_np(model, domain, pod, codes)
 {{#endtabs}}
 
 The dtype is `uint8` at 8-bit and `<u2` for every wider model — one element per
-segment, since every model's offset fits 16 bits. For a `PhasorBand`,
+segment, since every model's offset fits 16 bits. For every immutable type,
 `code_to_np` is zero-copy: a read-only view of the vector's own storage, which
-the array keeps alive. An offset wider than the segment is masked into it on the
+the array keeps alive, even across `compact()`. `np.asarray(v)` never converts a
+hypervector by itself; `code_to_np` is the explicit way to its offsets. An offset wider than the segment is masked into it on the
 way back, as every write path does.
 
 The byte order is **fixed little-endian**, not the host's, so the same vector
@@ -128,13 +129,12 @@ numbers a network consumes, and those want the lift.
 </div>
 
 <div class="callout callout-warning">
-<div class="callout-title">Other types export a snapshot, not a view</div>
+<div class="callout-title">A Learner exports a snapshot, not a view</div>
 
-Any other type is exported through `core()`, which copies, so the array freezes
-the content at the moment of the call. For an immutable vector that never
-matters. For a **`Learner`** it does: bundling after an export does not reach
-the array you already hold, and nothing warns you — re-export after every
-change you need reflected.
+A **`Learner`** changes as it bundles, so it is exported through `core()`, which
+copies: the array freezes the content at the moment of the call. Bundling after
+an export does not reach the array you already hold, and nothing warns you —
+re-export after every change you need reflected.
 
 `codes_to_np` copies too, since a batch is one new array.
 
