@@ -7,12 +7,12 @@ The most foundational vector type — a sparse binary hypervector where each seg
 | Field | Description |
 |-------|-------------|
 | `model` | Sparsity configuration ([Model](common/models.md)) |
-| `offsets` | Packed bit array of per-segment ON offsets. `nil`/`None` = identity vector |
+| `offsets` | One ON offset per segment: a byte at 8-bit, a little-endian `uint16` above. `nil`/`None` = identity vector |
 | `hash` | Lazy-computed stable hash for equality checks |
 | `domain` / `pod` | The identifier for these offsets; serialized, so it survives a round trip |
 | `exponent` | The accumulated power, 1 if unpowered. See below |
 
-The offsets are bit-packed according to the model's sparsity bits — they do **not** align to byte boundaries. This trades a small CPU cost for compact, uniform storage that works both in memory and on disk.
+In memory each segment's offset takes a whole element, a byte at 8-bit and a little-endian `uint16` above, so the operations read whole lanes. On the wire the offsets are bit-packed to the model's sparsity bits, and serialization converts between the two. The stable hash is computed over the in-memory array, so it does not depend on the wire form.
 
 **Identity vector**: when `offsets` is blank (zero storage), the vector is the identity vector where all offsets are 0.
 
@@ -134,9 +134,8 @@ For an immutable vector that never matters. For a **`Learner`** it does:
 bundling after an export does not reach the array you already hold, and nothing
 warns you — re-export after every change you need reflected.
 
-A view is not an option. The offsets are bit-packed below 16-bit, the buffer
-mutates and can move underneath an alias, and an identity vector holds no
-buffer at all.
+A view is not offered: a `Learner`'s buffer mutates and can move underneath an
+alias, and an identity vector holds no buffer at all.
 
 </div>
 

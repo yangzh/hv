@@ -143,7 +143,7 @@ Two levels are available, differing only in how hard they work:
 
 | Type | Description |
 |------|-------------|
-| [PhasorBand 🍡](phasor_band.md) | Foundational vector — packed per-segment offsets |
+| [PhasorBand 🍡](phasor_band.md) | Foundational vector — one offset per segment |
 | [Sparkle ✨](sparkle.md) | Seeded, deterministic hypervector |
 | [Learner 💫](learner.md) | Online Hebbian learning |
 | [Set 🫧](set.md) | Unordered collection |
