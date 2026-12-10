@@ -3,6 +3,96 @@
 All notable changes to `kongming-rs-hv` are documented here.
 Only the latest 10 releases are shown.
 
+## v14.0.0 (2026-12-09)
+
+### Breaking changes
+
+- **`stable_hash()` changed above 8-bit: it now hashes the offsets as held in memory.**
+  Memory keeps one offset per segment, a byte at 8-bit and a little-endian
+  `uint16` above; the wire keeps them bit-packed. At 8-bit the two are the same
+  bytes, so 8-bit hashes and payloads are unchanged. Above 8-bit every hash
+  moves. PERSISTED-DATA BREAK: a v13.0.0 payload above 8-bit that stores offsets
+  (a `PhasorBand`, a `Learner` that has outgrown its list of observations, or a
+  composite holding either) fails its hash check on load; rebuild it from its
+  source. One that stores only its recipe, such as a `Sparkle` or a `Set` of them,
+  still loads.
+
+- **`Frame.stable_hash()` changed: a missing origin now hashes as the identity.**
+  The origin's hash, or the identity's, always follows the axes', with no tag
+  byte, so every frame's hash moves, with or without an origin. PERSISTED-DATA
+  BREAK: a Point serialized by v13.0.0, at any width, carries the old frame hash
+  and no longer finds its frame on load; rebuild it from its coordinates.
+
+- **`hv.offsets_total_byte(model)` is split in two.** `hv.packed_offsets_size(model)`
+  is the same number, the bytes one vector's offsets take on the wire;
+  `hv.unpacked_offsets_size(model)` is the bytes they take in memory.
+
+- **`Exponent.is_rational()` is removed.** It was always `not e.is_float()`;
+  ask `is_float()` instead.
+
+- **Vectors no longer render themselves; renderers do.** `v.render_svg()` and
+  `v.render_phasor_svg(palette)` are removed. `hv.SVGRenderer().render(v)` draws
+  the binary view and `hv.PhasorSVGRenderer(palette=None, legend=False).render(v)`
+  the phasor clocks, where `legend=True` lists each colour's phase range below
+  them, two per line. `hv.render_svg(v)` and `hv.render_phasor_svg(v)` are the
+  default renders. `hv.render_svg_overlap(*vectors)` drops its `palette=`
+  keyword; `hv.SVGOverlapRenderer(palette).render(*vectors)` takes it.
+
+- **`kongming.regression` no longer ships in the wheel.** The module (`vfa` in
+  v12.0.0) is not public yet and returns when it is; `from kongming import
+  regression` now fails.
+
+- **A `HyperPhasor` has no domain or pod.** `hv.HyperPhasor(model)`,
+  `HyperPhasor.from_quantized(q)`, `frame.encode(x)` and
+  `hv.hyper_phasor_from_np(model, array, mass=0.0)` drop the pair, and `domain()`,
+  `pod()` and `seed128()` are removed. `quantize(domain=None, pod=None)` names the
+  band it exports, empty by default. `HyperPhasorProto` reserves the old fields 2
+  and 3: an older message still loads, its identity ignored.
+
+- **`Frame.encode(x)` returns the unrounded `HyperPhasor`; `new_point` rounds.**
+  `encode` now gives one unit phasor per segment at its exact phase, mass 1,
+  instead of the Point; `frame.new_point(domain, pod, x)` is the Point, its
+  core that same sum rounded once. `encode(x).quantize()` matches it except at
+  a phase within float32 of a half step. `HyperPhasor.phasor(seg)` returns a
+  segment's complex value.
+
+### New features
+
+- **`hv.code_to_np(v)` is zero-copy for every immutable hypervector.** The array
+  is a read-only view of the vector's own storage, which it keeps alive, even
+  across `compact()`; writing to it raises. A `Learner` still exports a snapshot,
+  since it changes as it bundles. `np.asarray(v)` still does not convert a
+  hypervector: `code_to_np` is the one explicit way to its offsets.
+
+- **Faster above 8-bit.** With whole lanes in memory, `overlap` is 5-8x faster
+  at 10/12/14-bit, an integer `power` 2-4x, `bind` 1.3-1.6x and the numpy export
+  (`codes_to_np`) 4-7x, measured per call from Python. Serialization pays for
+  it: a proto round trip converts the offsets both ways and is up to 3x slower.
+
+- **`frame.random_fourier_features(x)`: the frame's encoding as real features.** It is
+  `encode(x)` read as √(2/D)·cos(Ωx + b), D floats whose dot product estimates the
+  frame's kernel, and `frame.random_fourier_features_jacobian(x)` gives each feature's
+  derivative with respect to each input.
+
+- **Type stubs for `hv`, `memory` and `proto_label`: editors and type
+  checkers now see the API.** The wheel ships `.pyi` stubs and `py.typed`, generated from the
+  Rust bindings, so `from kongming import hv, memory` gets completion,
+  signature help and hover docs, and mypy or pyright flag a wrong argument type, a
+  swapped argument or a misspelled method before the code runs. The `MODEL_*`,
+  `PREWIRED_*`, `HINT_*` and `DOMAIN_PREFIX_*` constants type as their enums. A
+  value whose kind only the data decides (`Chunk.code`, `from_proto_bytes`, a
+  composite's members) types as `Any`, so using the kind you know needs no
+  `isinstance`. `to_message` returns the proto class the argument decides
+  (`HyperPhasorProto` for a `HyperPhasor`), and `global_env` a `GlobalEnv`. `lisp`
+  is not stubbed yet and types as `Any`. Every class in these
+  three modules now reports `__module__` as `"kongming_rs.<module>"` instead of
+  `"builtins"`.
+
+### Fixes
+
+- **A serialized `PhasorBand` with truncated offsets raises `ValueError`** on load,
+  where it used to raise `PanicException`, which `except Exception` does not catch.
+
 ## v13.0.0 (2026-12-03)
 
 ### Breaking changes
@@ -929,42 +1019,3 @@ Only the latest 10 releases are shown.
   (672 B / 7 allocations down to 48 B / 1). Measured 19% fewer bytes and 17%
   fewer allocations per write on the open-pool path. Write latency is unchanged
   — it is dominated by the circle scan, not the copy.
-
-## v5.4.0 (2026-10-05)
-
-### Breaking changes
-
-- **A materialized vector never reports an exponent.** `SparseSegmented`
-  holds no recipe, so there is nothing for an exponent to be pending against:
-  `power()` spends it into the offsets immediately and leaves the exponent at
-  1. `ss.power(1, 2).exponent()` and `x.core().exponent()` now return
-  `(1, 1)` where they previously returned the accumulated fraction. The LAZY
-  value still reports its own, so `Set.power(1, 2).exponent()` is `(1, 2)`
-  while its `.core()` is `(1, 1)`.
-- **A corrupt `stable_hash` is now rejected.** Reading a `SparseSegmented`
-  whose stored hash disagrees with its offsets raises instead of silently
-  accepting the payload, matching the reference engine. An absent hash (0)
-  stays legal.
-- **`memory.learner_sampler` is gone** — removed back in the v5.1.0 cycle but
-  never documented. It had no users, and the two engines never agreed on its
-  semantics.
-
-### New features
-
-- **`SparseSegmented` keeps its identity across the wire.** `(domain, pod)`
-  are now serialized and read back, where both previously reset to the
-  defaults on a round trip. Wire-compatible in both directions: an absent
-  domain/pod reads as the default, so existing payloads decode unchanged.
-
-### Performance
-
-- Content overlap answers from cached hashes before forcing either operand to
-  materialize. The compact-then-compare pattern no longer recomputes a
-  composite on every cycle (measured ~845x on a 64-member Set).
-
-### Fixes
-
-- Bundled notebooks are self-contained: the SVG viewer helper is gone, which
-  also removes its inline renderings. The visualization now lives in the
-  [documentation](https://yangzh.github.io/hv/concepts/hypervectors.html).
-
